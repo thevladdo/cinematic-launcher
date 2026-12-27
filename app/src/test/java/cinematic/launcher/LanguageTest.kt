@@ -35,6 +35,7 @@ import cinematic.launcher.data.Day
 import cinematic.launcher.data.News
 import cinematic.launcher.data.Release
 import cinematic.launcher.data.Source
+import cinematic.launcher.data.Update
 import cinematic.launcher.data.Weather
 import cinematic.launcher.ui.Actions
 import cinematic.launcher.ui.Bottom
@@ -101,7 +102,8 @@ class LanguageTest {
             }
         }
         settle(4_500)
-        look("welcome")
+        ui.onNodeWithContentDescription(s(R.string.next)).performClick(); look("languages of the app")
+        ui.onNodeWithText(model.own.label()).performClick(); look("welcome")
         ui.onNodeWithText(s(R.string.welcome_start)).performClick()
         for (l in Look.entries) {
             look("welcome, $l")
@@ -141,6 +143,9 @@ class LanguageTest {
         presses++; settle()
         ui.onNodeWithContentDescription(s(R.string.settings)).performClick(); look("settings, no news")
         model.dress(Top.PANELS); look("settings")
+        model.update = Update("1.10.12", "", "", "")
+        for (u in Updating.entries) { model.updating = u; look("update, $u") }
+        model.updating = Updating.FOUND; model.installer = true; look("update, allowed")
         model.newsFrom(Source.BOTH); settle()
         ui.onNodeWithText(model.custom.label(ui.activity.resources.locale)).performClick(); look("languages")
         assertTrue(ui.onAllNodesWithText(model.custom.label(ui.activity.resources.locale)).fetchSemanticsNodes().size == 2)

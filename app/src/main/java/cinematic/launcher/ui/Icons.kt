@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,7 +34,7 @@ object Icons {
 
 @Composable
 fun Glyph(path: String, size: Dp, modifier: Modifier = Modifier, color: Color = Ink, fill: Boolean = false, width: Float = 1.7f) {
-    val p = remember(path) { PathParser().parsePathString(path).toPath() }
+    val p = remember(path) { PathParser().parsePathString(path).toPath().apply { fillType = PathFillType.EvenOdd } }
     Canvas(modifier.size(size)) {
         scale(this.size.width / 24f, this.size.height / 24f, androidx.compose.ui.geometry.Offset.Zero) {
             if (fill) drawPath(p, color)

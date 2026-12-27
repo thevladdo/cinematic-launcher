@@ -1,5 +1,6 @@
 package cinematic.launcher.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -23,12 +25,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -70,10 +74,10 @@ private fun Modifier.frosted(glass: GraphicsLayer, behind: List<GraphicsLayer>, 
 private val RAIL_X = 46.dp
 private val RAIL_Y = 392.dp
 
-/** Clear while [under] is 0, then frosted. The layers in [behind] must cover the whole screen. */
+/** Lights the gear while [inSettings], the house otherwise. Clear while [under] is 0, then frosted. The layers in [behind] must cover the whole screen. */
 @Composable
 fun Rail(
-    e: Entrance, moment: Moment, m: Model, act: Actions, under: () -> Float, behind: List<GraphicsLayer>,
+    e: Entrance, moment: Moment, m: Model, act: Actions, inSettings: Boolean, under: () -> Float, behind: List<GraphicsLayer>,
     home: () -> Unit, apps: () -> Unit, settings: () -> Unit,
 ) = Column(
     Modifier.offset(RAIL_X, RAIL_Y).size(84.dp, 1200.dp - RAIL_Y * 2)
@@ -88,16 +92,18 @@ fun Rail(
         Triple(stringResource(R.string.settings), Icons.GEAR, settings),
     )
     items.forEachIndexed { i, (name, icon, run) ->
+        val on = icon == if (inSettings) Icons.GEAR else Icons.HOME
+        val lit by animateFloatAsState(if (on) 1f else 0f, label = "lit")
         Box(
             Modifier.enter(e, .7f + i * .06f, .8f, dx = (-60).dp, from = .7f).press(name, .88f, run)
-                .semantics { contentDescription = name }.size(76.dp),
+                .semantics { contentDescription = name; selected = on }.size(76.dp),
             Alignment.Center,
         ) {
-            if (i == 0) Box(
-                Modifier.align(Alignment.CenterStart).size(4.dp, 26.dp)
+            Box(
+                Modifier.align(Alignment.CenterStart).graphicsLayer { alpha = lit; scaleY = lit }.size(4.dp, 26.dp)
                     .background(lerp(Color(moment.tone), Color.White, .35f), RoundedCornerShape(2.dp)),
             )
-            Glyph(icon, 32.dp, color = if (i == 0) Ink else Ink.copy(alpha = .62f), fill = i == 0)
+            Glyph(icon, 32.dp, color = Ink.copy(alpha = .62f + .38f * lit), fill = on)
         }
     }
 }

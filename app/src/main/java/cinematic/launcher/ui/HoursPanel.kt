@@ -119,15 +119,15 @@ fun HoursPanel(
     val apps = seen(row, months[month]).filter { it.second > 0 }
     val total = apps.total()
     val before = seen(row, months[month.minusMonths(1)]).total()
-    val past = months.any { (m, _) -> m < month && seen(row, months[m]).total() > 0 }
-    val open = if (past) Modifier.press(stringResource(R.string.hours_history), .97f, history) else Modifier
+    val any = months.any { (m, _) -> m <= month && seen(row, months[m]).total() > 0 }
+    val open = if (any) Modifier.press(stringResource(R.string.hours_history), .97f, history) else Modifier
     val bands = bands(apps)
     val chart = Chart(days, bands, focus?.pkg, today, e, 1.75f)
     Crossfade(look, Modifier.fillMaxSize(), tween(420), label = "hours") {
         Box(Modifier.fillMaxSize()) {
-            if (it == Bottom.REEL) Reel(chart, total, before, past, open)
+            if (it == Bottom.REEL) Reel(chart, total, before, any, open)
             else {
-                Number(month, total, before, past, e, Modifier.width(560.dp).then(open))
+                Number(month, total, before, any, e, Modifier.width(560.dp).then(open))
                 Column(Modifier.offset(600.dp).width(1076.dp)) {
                     when (it) { Bottom.WAVE -> Wave(chart); Bottom.SEATS -> Seats(chart); else -> Days(chart) }
                     Dates(chart)
@@ -145,7 +145,7 @@ private fun More(text: String, e: Entrance) = Row(Modifier.padding(top = 18.dp).
 }
 
 @Composable
-private fun Number(month: YearMonth, total: Long, before: Long, past: Boolean, e: Entrance, modifier: Modifier) = Column(modifier) {
+private fun Number(month: YearMonth, total: Long, before: Long, any: Boolean, e: Entrance, modifier: Modifier) = Column(modifier) {
     val res = LocalResources.current
     val name = month.label(res.locale)
     if (total == 0L) T(
@@ -155,7 +155,7 @@ private fun Number(month: YearMonth, total: Long, before: Long, past: Boolean, e
         T(res.phrase(R.string.hours_month, name), 28.sp, Modifier.enter(e, 1.7f, .4f), Soft)
         BigHours(total, Modifier.padding(top = 6.dp), e, 1.75f)
     }
-    if (past) More(if (total > 0 && before > 0) res.versus(total, before, month.minusMonths(1)) else stringResource(R.string.hours_history), e)
+    if (any) More(if (total > 0 && before > 0) res.versus(total, before, month.minusMonths(1)) else stringResource(R.string.hours_history), e)
 }
 
 private const val MAX_COLORS = 6
@@ -349,7 +349,7 @@ private fun Wave(c: Chart) {
 
 /** The days as frames around a reel, with the month in words beside it. */
 @Composable
-private fun Reel(c: Chart, total: Long, before: Long, past: Boolean, open: Modifier) {
+private fun Reel(c: Chart, total: Long, before: Long, any: Boolean, open: Modifier) {
     val res = LocalResources.current
     val light = c.light()
     val top = c.top.coerceAtLeast(FULL_DAY).toFloat()
@@ -380,7 +380,7 @@ private fun Reel(c: Chart, total: Long, before: Long, past: Boolean, open: Modif
                 if (total == 0L) res.phrase(R.string.hours_none, name) else "${res.phrase(R.string.hours_month, name)} ${duration(total).replace(' ', '\u00A0')}",
                 38.sp, Modifier.enter(c.e, 1.8f, .7f, dy = 16.dp), weight = FontWeight.Light, lines = 3, lineHeight = 48.sp,
             )
-            if (past) More(if (total > 0 && before > 0) res.versus(total, before, c.month.minusMonths(1)) else stringResource(R.string.hours_history), c.e)
+            if (any) More(if (total > 0 && before > 0) res.versus(total, before, c.month.minusMonths(1)) else stringResource(R.string.hours_history), c.e)
         }
         FlowRow(Modifier.padding(start = 60.dp).weight(1f), Arrangement.spacedBy(36.dp), Arrangement.spacedBy(22.dp), maxItemsInEachRow = 2) {
             c.bands.forEachIndexed { i, b ->

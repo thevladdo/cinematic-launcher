@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.1-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.1">
+  <img src="https://img.shields.io/badge/version-1.1.2-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.2">
   <img src="https://img.shields.io/badge/Android-13%2B-27a9bd?style=flat-square&labelColor=11121c" alt="Android 13 or later">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1a7fdb?style=flat-square&labelColor=11121c" alt="Kotlin and Jetpack Compose">
 </p>
@@ -55,6 +55,14 @@ You need a tablet with Android 13 or later.
 2. Open **Cinematic** and choose how it looks, or let it choose for you.
 3. On the last page of the setup, tap **Default Home** and choose Cinematic. The other permissions are on the same page, and later in the settings.
 
+### Updates
+
+From 1.1.2 on, Cinematic updates itself. Scroll down to **Updates** in the settings and tap **Check**. If there’s a newer version on GitHub, **What’s new** opens its notes and **Update** installs it. Your apps, hours and settings stay as they are.
+
+The first time, Android opens the page where you allow Cinematic to install apps. Turn it on and go back: the download starts on its own. Then Cinematic closes, and reopens if it’s your default Home. Some tablets may ask you to confirm each update.
+
+If you have 1.1.1 or an earlier version, install 1.1.2 by hand, over the one you have.
+
 ### Permissions
 
 They are all optional. Without one of them, you only lose the feature next to it.
@@ -64,6 +72,7 @@ They are all optional. Without one of them, you only lose the feature next to it
 | **Default Home** | Default home app | Opening Cinematic when you go Home |
 | **Viewing hours** | Usage access | Counting the time spent in the apps on your home screen |
 | **Location** | Approximate location | Weather for your area |
+| **Updates** | Installing unknown apps | Installing the new versions of Cinematic |
 
 ### If Android refuses usage access
 
@@ -100,7 +109,9 @@ The two editions are the same app. Each one installs over the other and keeps yo
 
 ### First start
 
-<p align="center"><img src="docs/images/welcome.webp" width="100%" alt="The welcome screen, with a button to start the setup and one to skip it"></p>
+<p align="center"><img src="docs/images/welcome.webp" width="100%" alt="The first screen, with Hello in large letters over the Aurora background and an arrow to go on"></p>
+
+Cinematic says hello in its five languages, one after the other. Tap anywhere to go on, then pick yours. If Cinematic speaks the language of your tablet, that one has a tick.
 
 **Let’s start** opens four questions: the top of the home screen, the bottom, the background and the app drawer. **You choose for me** skips them and keeps the defaults. The last page is for the default Home and the permissions.
 
@@ -149,7 +160,7 @@ The series come from TVmaze’s calendar, once a day. Cinematic prefers the serv
 
 <p align="center"><img src="docs/images/charts.webp" width="100%" alt="The four charts for the bottom: Wave, Seats, Reel and Columns"></p>
 
-You can draw the month as a **Wave**, as **Seats** in a cinema, as a **Reel** or as **Columns**. All four use one colour per app and show the month’s total and the difference from the previous month. Tap the comparison to open the history.
+You can draw the month as a **Wave**, as **Seats** in a cinema, as a **Reel** or as **Columns**. All four use one colour per app and show the month’s total and the difference from the previous month. Tap it to open the history. In the first month, when there’s nothing to compare yet, tap **See the history**.
 
 <p align="center"><img src="docs/images/hours.webp" width="100%" alt="The history of December as a cinema, with a coloured seat for every half hour and the previous months at the bottom"></p>
 
@@ -201,7 +212,7 @@ You can also use a photo. It doesn’t move or change with the hour. The brighte
 
 <p align="center"><img src="docs/images/settings.webp" width="100%" alt="The settings panel, with the look and the permissions on the left, app order and news on the right"></p>
 
-The look, the permissions and the language are on the left, app order and news on the right. The side bar stays in sight, and its buttons still work.
+The look, the permissions, the language and the updates are on the left, app order and news on the right. The side bar stays in sight, and its buttons still work.
 
 ### Going back to your launcher
 
@@ -211,7 +222,7 @@ Cinematic stays installed with its history and settings. The next time you open 
 
 ### Language
 
-Cinematic follows the tablet’s language. If the tablet uses one that isn’t among the five, the interface is in English. To pick one yourself, use **App language** in Cinematic’s settings, or the app’s language page in Android’s settings.
+Cinematic follows the tablet’s language. If the tablet uses one that isn’t among the five, the interface is in English. You can pick one yourself at the start of the setup. Later, use **App language** in Cinematic’s settings, or the app’s language page in Android’s settings.
 
 The 12 or 24-hour clock and the temperature unit follow the tablet’s settings.
 
@@ -221,11 +232,13 @@ Cinematic è un launcher Android per tablet, pensato per chi il tablet lo usa so
 
 Nella home trovi le tue app in una riga di card e le ore di visione del mese giorno per giorno. In alto scegli cosa vedere: poche righe con meteo, serie appena uscite e notizie di cinema, la locandina della serie del momento, oppure Google News e le previsioni. Con uno swipe verso l’alto si apre l’elenco di tutte le app. Gli sfondi animati sono otto e cambiano con l’ora e con l’app in primo piano. Al loro posto puoi mettere una tua foto.
 
-La prima volta che apri Cinematic ti chiede come vuoi la parte alta, la parte bassa, lo sfondo e il cassetto delle app. Sono quattro scelte che ritrovi nelle impostazioni.
+La prima volta che apri Cinematic puoi scegliere la lingua. Poi ti chiede come vuoi la parte alta, la parte bassa, lo sfondo e il cassetto delle app. Sono quattro scelte che ritrovi nelle impostazioni.
 
-L’interfaccia segue la lingua del tablet, e dalle impostazioni puoi sceglierne un’altra fra italiano, inglese, romeno, francese e spagnolo. Le notizie possono arrivare nella lingua dell’app, in un’altra a tua scelta fra 44 o in entrambe.
+L’interfaccia segue la lingua del tablet, ma puoi sceglierne un’altra, all’inizio o dalle impostazioni, fra italiano, inglese, romeno, francese e spagnolo. Le notizie possono arrivare nella lingua dell’app, in un’altra a tua scelta fra 44 o in entrambe.
 
 Per installarlo, scarica l’APK dall’[ultima release](https://github.com/thevladdo/cinematic-launcher/releases/latest) sul tablet e aprilo. Nell’ultima pagina della configurazione tocca **Home predefinita** e scegli Cinematic. Lì trovi anche le altre autorizzazioni, tutte facoltative.
+
+Dalla 1.1.2 Cinematic si aggiorna da solo: in fondo alle impostazioni, sotto **Aggiornamenti**, tocca **Controlla** e poi **Aggiorna**. La prima volta Android ti chiede di autorizzare Cinematic a installare app. Le app, le ore e le impostazioni restano come sono.
 
 Android può negare l’accesso ai dati di utilizzo, perché l’app non arriva da uno store. In quel caso torna su Cinematic, che ti propone di aprire la sua scheda nelle impostazioni del tablet. Cerca la voce che consente le impostazioni con restrizioni, di solito nei tre puntini in alto a destra, toccala e riprova.
 
@@ -250,6 +263,7 @@ To work, the app contacts these services:
 | Open-Meteo | Your approximate position, rounded to two decimals (about 1 km) |
 | Android’s geocoder | Your approximate position, to get the name of the town |
 | TVmaze | Requests for the calendar of new episodes and for the series pictures |
+| GitHub | A request for the latest version when you tap **Check**, and one for the APK when you tap **Update** |
 
 The gestures edition has an accessibility service. It only receives window changes from Xiaomi’s launcher. It can’t read what’s on the screen.
 
@@ -275,7 +289,7 @@ The APK ends up in `app/build/outputs/apk/standard/release/`. For the edition wi
 
 Both are signed with the debug key of the computer that builds them, and Android only updates an app when the key matches. To move from a published APK to one you built, you have to uninstall the first, which also deletes the history.
 
-To publish a version, attach the two APKs to a GitHub release as `Cinematic.apk` and `Cinematic-gestures.apk`. The download button always points to the first one in the latest release.
+To publish a version, raise `versionCode` and `versionName`, and create a GitHub release whose tag is the version with a `v` in front, such as `v1.1.2`. Attach the two APKs as `Cinematic.apk` and `Cinematic-gestures.apk`. The download button always points to the first one in the latest release, and the app looks for the tag and for the file of its own edition.
 
 ### Project layout
 
@@ -285,7 +299,7 @@ The code is in `app/src/main/java/cinematic/launcher/`.
 | --- | --- |
 | `MainActivity.kt`, `Model.kt` | Startup, home screen state, opening apps |
 | `HomeRedirectService.kt` | The accessibility service of the gestures edition |
-| `data/` | Viewing hours, news, news preferences, new series, weather, pictures |
+| `data/` | Viewing hours, news, news preferences, new series, weather, pictures, updates |
 | `ui/` | The interface in Jetpack Compose, one file per part |
 | `ui/Background.kt`, `ui/Shaders.kt` | The backgrounds, eight AGSL shaders |
 | `ui/Look.kt`, `ui/Studio.kt` | What can be chosen about the look, and the screens to choose it |

@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,6 +56,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -62,10 +66,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cinematic.launcher.Model
 import cinematic.launcher.R
+import cinematic.launcher.Updating
 import cinematic.launcher.data.Lang
 import cinematic.launcher.data.Source
 import cinematic.launcher.data.Topic
@@ -161,6 +170,7 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                     val auto = stringResource(R.string.language_auto)
                     Choice(Modifier.fillMaxWidth(), all.map { it?.label() ?: auto }, all.indexOf(m.language)) { m.speak(all[it]) }
                 }
+                Section(stringResource(R.string.updates)) { Updates(m, act) }
             }
             Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) {
                 Section(stringResource(R.string.home)) {
@@ -246,6 +256,34 @@ private fun Line() = Box(Modifier.fillMaxWidth().height(1.5.dp).background(Color
 private fun Titled(title: String, detail: String, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
     T(title, 24.sp, weight = FontWeight.Medium)
     T(detail, 20.sp, color = Dim, lines = 3, lineHeight = 26.sp)
+}
+
+@Composable
+private fun Updates(m: Model, act: Actions) {
+    val found = m.update
+    val name = found?.version.orEmpty()
+    val state = when (m.updating) {
+        Updating.IDLE -> stringResource(R.string.update_idle)
+        Updating.CHECKING -> stringResource(R.string.update_checking)
+        Updating.LATEST -> stringResource(R.string.update_latest)
+        Updating.FOUND -> stringResource(if (m.installer) R.string.update_found else R.string.update_allow, name)
+        Updating.DOWNLOADING -> stringResource(R.string.update_downloading, name)
+        Updating.LOST -> stringResource(R.string.update_lost)
+        Updating.REFUSED -> stringResource(R.string.update_refused, name)
+    }
+    val button = if (m.updating.busy) Modifier.alpha(.35f).semantics { disabled() } else Modifier
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        Titled(stringResource(R.string.update_installed, m.version), state, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+        if (found == null) Pill(stringResource(R.string.update_check), button) { m.checkUpdate() }
+    }
+    val view = remember { BringIntoViewRequester() }
+    if (found != null) Row(Modifier.bringIntoViewRequester(view), Arrangement.spacedBy(12.dp)) {
+        // The buttons appear below the last line, which can be the edge of the panel.
+        val height = with(LocalDensity.current) { 130.dp.toPx() }
+        LaunchedEffect(Unit) { withFrameNanos { }; view.bringIntoView(Rect(0f, 0f, 1f, height)) }
+        Pill(stringResource(R.string.update_install), button, solid = true) { m.installUpdate() }
+        Pill(stringResource(R.string.update_news)) { act.link(found.page) }
+    }
 }
 
 /** Every news language, below [field]. */

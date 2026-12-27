@@ -2,6 +2,7 @@ package cinematic.launcher.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -46,18 +47,28 @@ import cinematic.launcher.Model
 import cinematic.launcher.R
 import java.time.LocalDateTime
 
-/** The first start: the four choices about the look, one at a time, then the permissions. All of them stay in the settings. */
+/** The pages before the numbered ones. */
+const val GREETING = -3
+private const val LANGUAGE = -2
+private const val START = -1
+
+/** The first start: the language, the four choices about the look, one at a time, then the permissions. All of them stay in the settings. */
 @Composable
 fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissions: List<Setting>, done: () -> Unit) {
     val last = Look.entries.size
     val step = m.step
     var scene by remember { mutableStateOf<Scene?>(null) }
     fun back() { if (scene != null) scene = null else m.goTo(step - 1) }
-    BackHandler { if (step >= 0) back() }
+    BackHandler { if (step > GREETING) back() }
     Box(
         Modifier.requiredSize(3000.dp, 2000.dp).background(SHEET).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } },
         Alignment.Center,
     ) {
+        val clock = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { clock.animateTo(3.4f, tween(3400, easing = LinearEasing)) }
+        AnimatedVisibility(step < 0, Modifier.requiredSize(3000.dp, 1875.dp), fadeIn(tween(420)), fadeOut(tween(420)), label = "backdrop") {
+            Backdrop(m.scene, m.photo, Moment.at(now.hour), accent, true, remember { Entrance { clock.value } }, { 0f }, { 0f })
+        }
         AnimatedContent(
             step, Modifier.size(1920.dp, 1200.dp),
             {
@@ -67,7 +78,9 @@ fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissi
             }, label = "step",
         ) { at ->
             when (at) {
-                -1 -> Hello(m, now, accent, { m.goTo(0) }) { m.goTo(last) }
+                GREETING -> Greeting(m.own) { m.goTo(LANGUAGE) }
+                LANGUAGE -> Languages(m.own, entrance()) { if (it != m.own) m.speak(it); m.goTo(START) }
+                START -> Hello({ m.goTo(0) }) { m.goTo(last) }
                 last -> Page(R.string.welcome_last, R.string.welcome_last_why) { Section(stringResource(R.string.permissions)) { Permissions(permissions) } }
                 else -> Look.entries[at].let { Page(it.label, it.why) { Chooser(it, m, now, accent, act, scene) { s -> scene = s } } }
             }
@@ -89,15 +102,19 @@ fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissi
 }
 
 @Composable
-private fun Hello(m: Model, now: LocalDateTime, accent: Color?, start: () -> Unit, skip: () -> Unit) = Box(Modifier.fillMaxSize()) {
+private fun entrance(): Entrance {
     val clock = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { clock.animateTo(3.4f, tween(3400, easing = LinearEasing)) }
-    val e = remember { Entrance { clock.value } }
-    Box(Modifier.align(Alignment.Center).requiredSize(3000.dp, 1875.dp)) { Backdrop(m.scene, m.photo, Moment.at(now.hour), accent, true, e, { 0f }, { 0f }) }
+    LaunchedEffect(Unit) { clock.animateTo(3f, tween(3000, easing = LinearEasing)) }
+    return remember { Entrance { clock.value } }
+}
+
+@Composable
+private fun Hello(start: () -> Unit, skip: () -> Unit) = Box(Modifier.fillMaxSize()) {
+    val e = entrance()
     Column(Modifier.offset(180.dp, 330.dp).width(1300.dp)) {
-        T(stringResource(R.string.welcome), 168.sp, Modifier.enter(e, .5f, 1.4f, dy = 60.dp), weight = FontWeight.Medium, lineHeight = 184.sp, spacing = (-7).sp)
-        T(stringResource(R.string.welcome_why), 38.sp, Modifier.padding(top = 26.dp).enter(e, .85f, 1.2f, dy = 40.dp), Soft, FontWeight.Light, lines = 4, lineHeight = 56.sp)
-        Row(Modifier.padding(top = 56.dp).enter(e, 1.2f, 1f, dy = 30.dp), Arrangement.spacedBy(18.dp)) {
+        T(stringResource(R.string.welcome), 168.sp, Modifier.enter(e, .1f, 1.2f, dy = 60.dp), weight = FontWeight.Medium, lineHeight = 184.sp, spacing = (-7).sp)
+        T(stringResource(R.string.welcome_why), 38.sp, Modifier.padding(top = 26.dp).enter(e, .3f, 1f, dy = 40.dp), Soft, FontWeight.Light, lines = 4, lineHeight = 56.sp)
+        Row(Modifier.padding(top = 56.dp).enter(e, .5f, .9f, dy = 30.dp), Arrangement.spacedBy(18.dp)) {
             Pill(stringResource(R.string.welcome_start), solid = true, onClick = start)
             Pill(stringResource(R.string.welcome_skip), onClick = skip)
         }

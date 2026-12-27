@@ -218,7 +218,7 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
                 }
                 // Drawn after AppRow, which is as wide as the screen and would take its touches.
                 Rail(
-                    e, moment, m, act, { row.under(m.row) * (1 - settings.value.coerceIn(0f, 1f)) }, listOf(waves, cards), ::goHome,
+                    e, moment, m, act, settings.targetValue > 0f, { row.under(m.row) * (1 - settings.value.coerceIn(0f, 1f)) }, listOf(waves, cards), ::goHome,
                     { show(settings, false); drawer.go(true) },
                 ) { show(settings, settings.value == 0f) }
             }

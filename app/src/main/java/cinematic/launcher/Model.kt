@@ -4,11 +4,14 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.Application
 import android.app.LocaleManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.graphics.Bitmap
@@ -47,12 +50,15 @@ import cinematic.launcher.data.SaveHours
 import cinematic.launcher.data.Source
 import cinematic.launcher.data.Taste
 import cinematic.launcher.data.Topic
+import cinematic.launcher.data.Update
+import cinematic.launcher.data.Updates
 import cinematic.launcher.data.Usage
 import cinematic.launcher.data.Weather
 import cinematic.launcher.data.WeatherSource
 import cinematic.launcher.data.highlights
 import cinematic.launcher.data.sections
 import cinematic.launcher.ui.Bottom
+import cinematic.launcher.ui.GREETING
 import cinematic.launcher.ui.Moment
 import cinematic.launcher.ui.Scene
 import cinematic.launcher.ui.Shelves
@@ -87,6 +93,9 @@ fun duration(ms: Long): String {
     val m = ms / 60_000
     return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
 }
+
+/** Where an update is. Downloading lasts until Android takes over. */
+enum class Updating(val busy: Boolean = false) { IDLE, CHECKING(true), LATEST, FOUND, DOWNLOADING(true), LOST, REFUSED }
 
 /** Preference shared with [HomeRedirectService]. */
 const val LEFT = "left"
@@ -139,7 +148,7 @@ class Model(app: Application) : AndroidViewModel(app) {
     /** The first start is still choosing how the Home looks. */
     var welcoming by mutableStateOf(!prefs.getBoolean("welcomed", false)); internal set
     /** Where the first start is. Saved because Android starts Cinematic again when it becomes the default Home. */
-    var step by mutableStateOf(prefs.getInt("step", -1)); private set
+    var step by mutableStateOf(prefs.getInt("step", GREETING)); private set
 
     var topics by mutableStateOf(prefs.getStringSet("topics", null).let { it ?: setOf(Topic.CINEMA.name) }.mapNotNull { n -> Topic.entries.find { it.name == n } }.toSet())
         private set
@@ -176,6 +185,16 @@ class Model(app: Application) : AndroidViewModel(app) {
     /** The weather was requested and there is still nothing to show. */
     var weatherLost by mutableStateOf(false); private set
 
+    private val updates = Updates(app)
+    val version get() = updates.installed
+    var updating by mutableStateOf(Updating.IDLE); internal set
+    /** The newer version that the last check found. */
+    var update by mutableStateOf<Update?>(null); internal set
+    /** Android lets Cinematic install its own updates. */
+    var installer by mutableStateOf(false); internal set
+    /** The user is on the page of that permission, and the update goes on when they come back. */
+    private var allowing = false
+
     internal var loaded = false
     private var newsAt = 0L
     private var learned = false
@@ -201,8 +220,23 @@ class Model(app: Application) : AndroidViewModel(app) {
         override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = loadApps()
     }
 
+    private val installs = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            updating = when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+                PackageInstaller.STATUS_SUCCESS -> return
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    Updating.FOUND
+                }
+                PackageInstaller.STATUS_FAILURE_ABORTED -> Updating.FOUND
+                else -> Updating.REFUSED
+            }
+        }
+    }
+
     init {
         launcherApps.registerCallback(packages)
+        app.registerReceiver(installs, IntentFilter(Updates.RESULT), Context.RECEIVER_NOT_EXPORTED)
         SaveHours.schedule(app)
         loadApps()
         quietly("cache") {
@@ -212,7 +246,10 @@ class Model(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    override fun onCleared() = launcherApps.unregisterCallback(packages)
+    override fun onCleared() {
+        launcherApps.unregisterCallback(packages)
+        getApplication<Application>().unregisterReceiver(installs)
+    }
 
     /** Logs the error and keeps the previous data: an external service must never block the Home. */
     private fun quietly(what: String, block: suspend () -> Unit) = viewModelScope.launch {
@@ -353,6 +390,8 @@ class Model(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         located = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         service = serviceOn()
+        installer = ctx.packageManager.canRequestPackageInstalls()
+        if (allowing) { allowing = false; if (installer) installUpdate() }
         default = ctx.packageManager.resolveActivity(home, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
             ?.activityInfo?.packageName == ctx.packageName
         if (default && left) leave(false)
@@ -370,6 +409,25 @@ class Model(app: Application) : AndroidViewModel(app) {
         if (old(newsAt) && newsJob?.isActive != true) loadNews() else if (learned) rankNews()
         loadArt()
         loadReleases()
+    }
+
+    fun checkUpdate() = update(Updating.CHECKING) {
+        update = withContext(Dispatchers.IO) { updates.latest() }
+        updating = if (update == null) Updating.LATEST else Updating.FOUND
+    }
+
+    fun installUpdate() {
+        val ctx = getApplication<Application>()
+        val page = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", ctx.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Without that page the install starts anyway, and Android asks along the way.
+        allowing = !installer && runCatching { ctx.startActivity(page) }.isSuccess
+        if (!allowing) update(Updating.DOWNLOADING) { withContext(Dispatchers.IO) { updates.install(updates.download(update!!)) } }
+    }
+
+    private fun update(what: Updating, block: suspend () -> Unit) {
+        if (updating.busy) return
+        updating = what
+        quietly("update") { try { block() } catch (e: Exception) { updating = Updating.LOST; throw e } }
     }
 
     fun counting() = usage.allowed()

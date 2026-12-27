@@ -19,6 +19,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -35,6 +38,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
+import cinematic.launcher.data.Lang
 import cinematic.launcher.data.News
 import cinematic.launcher.data.Topic
 import cinematic.launcher.ui.Actions
@@ -216,6 +220,14 @@ class HomeTest {
         ui.onNodeWithText("Add a photo").assertIsDisplayed()
     }
 
+    @Test fun theRailLightsWhereYouAre() {
+        ui.onNodeWithContentDescription("Home").assertIsSelected()
+        ui.onNodeWithContentDescription("Settings").assertIsNotSelected().performClick(); settle(); draw()
+        ui.onNodeWithContentDescription("Settings").assertIsSelected()
+        ui.onNodeWithContentDescription("Home").assertIsNotSelected().performClick(); settle(); draw()
+        ui.onNodeWithContentDescription("Home").assertIsSelected()
+    }
+
     @Test fun newsChoicesWaitForNewsAtTheTop() {
         model.dress(Top.LINE)
         ui.onNodeWithContentDescription("Settings").performClick(); settle(); draw()
@@ -249,9 +261,25 @@ class HomeTest {
         assertEquals(Bottom.COLUMNS, saved().bottom)
     }
 
+    @Test fun theFirstStartOpensOnTheLanguage() {
+        model.welcoming = true; settle(4_000); draw()
+        val hellos = listOf("Hello.", "Ciao.", "Salut.", "Bonjour.", "Hola.")
+        val seen = HashSet<String>()
+        repeat(40) { settle(500); seen += hellos.filter { ui.onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() } }
+        assertEquals(hellos.toSet(), seen)
+        ui.onNodeWithContentDescription("Next").performClick(); settle(); draw()
+        ui.onNodeWithText("English").assertIsSelected()
+        ui.onNodeWithText("Français").assertIsNotSelected().performClick(); settle(); draw()
+        assertEquals(Lang.FR, saved().language)
+        ui.onNodeWithText("Let’s start").assertIsDisplayed()
+        model.speak(null)
+    }
+
     @Test fun theFirstStartGoesThroughEveryChoiceOnce() {
         ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("launcher", 0).edit().remove("welcomed").commit()
         model.welcoming = true; settle(4_000); draw()
+        ui.onNodeWithContentDescription("Next").performClick(); settle()
+        ui.onNodeWithText("English").performClick(); settle(); draw()
         ui.onNodeWithText("Let’s start").performClick(); settle(); draw()
         ui.onNodeWithText("Poster").performClick(); settle(); draw()
         ui.onNodeWithText("Next").performClick(); settle()
@@ -269,12 +297,13 @@ class HomeTest {
         saved().run { assertEquals(listOf(Top.POSTER, Bottom.REEL, Scene.REEDS, Shelves.CLASSIC, false), listOf(top, bottom, scene, shelves, welcoming)) }
     }
 
-    @Test fun theFirstMonthHasNoHistoryToOpen() {
+    @Test fun theHistoryOpensFromTheFirstMonthWithHours() {
         model.months = mapOf(month to mapOf(NETFLIX to MIN)); model.days = mapOf(month.atDay(1) to mapOf(NETFLIX to MIN)); settle(); draw()
-        ui.onNodeWithText("See the history").assertDoesNotExist()
-        ui.onNodeWithContentDescription("1 min").performTouchInput { click() }; settle()
-        ui.onNodeWithText("Close").assertDoesNotExist()
+        ui.onNodeWithText("See the history").performClick(); settle(); draw()
+        ui.onNodeWithText("There’s only one month", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Close").performClick(); settle()
         model.months = emptyMap(); model.days = emptyMap(); settle(); draw()
+        ui.onNodeWithText("See the history").assertDoesNotExist()
         ui.onNodeWithText("No films yet", substring = true).assertIsDisplayed()
         ui.onNodeWithContentDescription("No days with films").assertIsDisplayed()
     }
