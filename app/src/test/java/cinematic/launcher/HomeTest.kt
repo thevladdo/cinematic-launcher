@@ -102,7 +102,7 @@ class HomeTest {
         )
         model.days = mapOf(month.atDay(1) to mapOf(NETFLIX to 327 * MIN, PRIME to 182 * MIN), LocalDate.now() to mapOf(DISNEY to 32 * MIN))
         val none = {}
-        val act = Actions({ a, _ -> opened += a.pkg; true }, {}, none, none, none, none, none, none, none, {}, none)
+        val act = Actions({ a, _ -> opened += a.pkg; true }, {}, none, none, none, none, none, none, none, {}, none, none)
         ui.mainClock.autoAdvance = false
         ui.setContent {
             BoxWithConstraints {
@@ -262,6 +262,8 @@ class HomeTest {
         ui.onNodeWithText("Use this background").performClick(); settle()
         ui.onNodeWithText("Next").performClick(); settle()
         ui.onNodeWithText("Classic").performClick(); settle(); draw()
+        ui.onNodeWithText("Next").performClick(); settle(); draw()
+        ui.onNodeWithText("Default Home").assertExists()
         ui.onNodeWithText("Done").performClick(); settle(4_500)
         ui.onNodeWithText("Classic").assertDoesNotExist()
         saved().run { assertEquals(listOf(Top.POSTER, Bottom.REEL, Scene.REEDS, Shelves.CLASSIC, false), listOf(top, bottom, scene, shelves, welcoming)) }

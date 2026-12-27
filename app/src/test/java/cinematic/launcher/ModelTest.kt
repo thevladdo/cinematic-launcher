@@ -1,5 +1,6 @@
 package cinematic.launcher
 
+import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -95,6 +96,12 @@ class ModelTest {
         val stock = ComponentName("com.miui.home", "com.miui.home.launcher.Launcher")
         shadowOf(ctx.packageManager).run { addActivityIfNotPresent(stock); addIntentFilterForActivity(stock, home) }
         assertEquals(true, Model(ctx).xiaomi)
+    }
+
+    /** Play Protect refuses to install an APK from a browser if it declares one. */
+    @Test fun theStandardEditionHasNoAccessibilityService() {
+        val all = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SERVICES.toLong())).services.orEmpty()
+        assertEquals(emptyList<String>(), all.filter { it.permission == Manifest.permission.BIND_ACCESSIBILITY_SERVICE }.map { it.name })
     }
 
     @Test fun newsAgePicksTheRightUnit() {

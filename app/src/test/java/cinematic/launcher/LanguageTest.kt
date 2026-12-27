@@ -1,5 +1,6 @@
 package cinematic.launcher
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -95,7 +96,7 @@ class LanguageTest {
         ui.setContent {
             BoxWithConstraints {
                 CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / 1920f, MAX_TEXT)) {
-                    Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, none, {}, none))
+                    Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, none, {}, none, none))
                 }
             }
         }
@@ -110,8 +111,10 @@ class LanguageTest {
                 ui.onNodeWithText(s(R.string.light_day)).performClick(); look("background in use")
                 ui.onNodeWithText(s(R.string.back)).performClick(); settle()
             }
-            ui.onNodeWithText(s(if (l == Look.entries.last()) R.string.done else R.string.next)).performClick()
+            ui.onNodeWithText(s(R.string.next)).performClick()
         }
+        look("welcome, permissions")
+        ui.onNodeWithText(s(R.string.done)).performClick()
         settle(4_500); look("first start")
         model.dress(Top.PANELS); model.dress(Bottom.COLUMNS); look("news and weather, empty")
         val month = YearMonth.now()
@@ -145,12 +148,17 @@ class LanguageTest {
         assertTrue("the settings go past the screen", panel.bottom < 1200 * ui.activity.resources.displayMetrics.widthPixels / 1920f)
         val home = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
         val stock = ComponentName("com.miui.home", "com.miui.home.launcher.Launcher")
-        shadowOf(ui.activity.packageManager).run { addActivityIfNotPresent(stock); addIntentFilterForActivity(stock, home) }
+        val service = ComponentName(ui.activity, HomeRedirectService::class.java)
+        shadowOf(ui.activity.packageManager).run {
+            addActivityIfNotPresent(stock); addIntentFilterForActivity(stock, home)
+            addServiceIfNotPresent(service); addIntentFilterForService(service, IntentFilter(AccessibilityService.SERVICE_INTERFACE))
+        }
         shown = Model(ApplicationProvider.getApplicationContext()).also { it.order(byHours = true); it.dress(Top.PANELS) }
         look("settings on Xiaomi, automatic order")
         ui.onNodeWithText(s(R.string.setting_gestures)).assertIsDisplayed()
         shown!!.asking = true; look("which Home")
-        shown!!.asking = false; shown = null
+        shown!!.asking = false; shown!!.denied = true; look("refused permission")
+        shown!!.denied = false; shown = null
         presses++; settle()
         ui.onNodeWithContentDescription("Netflix").performTouchInput { longClick() }; look("edit")
         ui.onAllNodesWithText(s(R.string.add_app)).onLast().performClick(); look("app picker")

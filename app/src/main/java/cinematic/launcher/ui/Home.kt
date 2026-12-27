@@ -76,7 +76,7 @@ import kotlinx.coroutines.launch
 class Actions(
     val launch: (AppEntry, Rect?) -> Boolean, val link: (String) -> Unit, val allNews: () -> Unit, val weather: () -> Unit,
     val askPhoto: () -> Unit, val askUsage: () -> Unit, val askLocation: () -> Unit, val askHome: () -> Unit, val askRedirect: () -> Unit,
-    val appInfo: (AppEntry) -> Unit, val leave: () -> Unit,
+    val appInfo: (AppEntry) -> Unit, val ownInfo: () -> Unit, val leave: () -> Unit,
 )
 
 private class Launching(val app: AppEntry, val from: Rect)
@@ -136,6 +136,7 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
     BackHandler {
         when {
             m.asking -> m.asking = false
+            m.denied -> m.denied = false
             settings.value > 0f -> show(settings, false)
             history.value > 0f -> show(history, false)
             drawer.p.value > 0f -> drawer.go(false)
@@ -231,33 +232,37 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
             Drawer(m, drawer, { a, r -> act.launch(a, r) }, act.appInfo)
             SettingsPanel({ settings.value }, m, permissions(m, act), { show(settings, false); act.leave() }, now, focus?.let(::toneOf), act) { show(settings, false) }
             AnimatedVisibility(m.welcoming, enter = EnterTransition.None, exit = fadeOut(tween(700)), label = "welcome") {
-                Welcome(m, now, focus?.let(::toneOf), act) {
+                Welcome(m, now, focus?.let(::toneOf), act, permissions(m, act)) {
                     m.welcomed()
                     scope.launch { clock.snapTo(0f); clock.animateTo(3.4f, tween(3400, easing = LinearEasing)) }
                 }
             }
-            WhichHome(m, act)
+            Ask(m.asking, stringResource(R.string.which_home), stringResource(R.string.which_home_why), { m.asking = false }) {
+                Pill(stringResource(R.string.app_name), solid = true) { m.asking = false; act.askRedirect() }
+                Pill(stringResource(R.string.which_home_other)) { m.asking = false; act.leave() }
+            }
+            Ask(m.denied, stringResource(R.string.refused), stringResource(R.string.refused_why), { m.denied = false }) {
+                Pill(stringResource(R.string.refused_open), solid = true) { m.denied = false; act.ownInfo() }
+                Pill(stringResource(R.string.close)) { m.denied = false }
+            }
         }
         launching?.let { Curtain(it, zoom::value) }
     }
 }
 
 @Composable
-private fun BoxScope.WhichHome(m: Model, act: Actions) = AnimatedVisibility(
-    m.asking, Modifier.requiredSize(3000.dp, 2000.dp), fadeIn(tween(320)), fadeOut(tween(220)), label = "which home",
+private fun BoxScope.Ask(shown: Boolean, title: String, why: String, close: () -> Unit, answers: @Composable () -> Unit) = AnimatedVisibility(
+    shown, Modifier.requiredSize(3000.dp, 2000.dp), fadeIn(tween(320)), fadeOut(tween(220)), label = "ask",
 ) {
-    Box(Modifier.background(Color(0x9904050B)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); m.asking = false } }, Alignment.Center) {
+    Box(Modifier.background(Color(0x9904050B)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); close() } }, Alignment.Center) {
         Column(
             Modifier.animateEnterExit(scaleIn(spring(.8f, 320f), .9f), ExitTransition.None).width(860.dp)
                 .clip(RoundedCornerShape(44.dp)).background(Color(0xFF1B1E33)).border(1.5.dp, Color(0x21FFFFFF), RoundedCornerShape(44.dp))
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }.padding(52.dp, 46.dp),
         ) {
-            T(stringResource(R.string.which_home), 36.sp, weight = FontWeight.Medium, lines = 2, lineHeight = 44.sp)
-            T(stringResource(R.string.which_home_why), 24.sp, Modifier.padding(top = 12.dp, bottom = 36.dp), Dim, lines = 3, lineHeight = 33.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Pill(stringResource(R.string.app_name), solid = true) { m.asking = false; act.askRedirect() }
-                Pill(stringResource(R.string.which_home_other)) { m.asking = false; act.leave() }
-            }
+            T(title, 36.sp, weight = FontWeight.Medium, lines = 2, lineHeight = 44.sp)
+            T(why, 24.sp, Modifier.padding(top = 12.dp, bottom = 36.dp), Dim, lines = 6, lineHeight = 33.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { answers() }
         }
     }
 }

@@ -66,9 +66,13 @@
     <string name="setting_location">Position</string>
     <string name="setting_location_why">Le quartier nous suffit, pas la rue, et c’est juste pour la météo.</string>
     <string name="setting_gestures">Gestes de HyperOS</string>
-    <string name="setting_gestures_why">HyperOS ne garde ses gestes qu’avec son launcher, c’est-à-dire son accueil. Laisse-le par défaut et active « %1$s ».</string>
+    <string name="setting_gestures_why">HyperOS ne garde ses gestes que pour son propre accueil. Laisse-le par défaut, ouvre « Applications téléchargées » et active « %1$s ».</string>
     <string name="setting_home">Accueil par défaut</string>
     <string name="setting_home_why">À chaque retour à l’accueil, la tablette ouvre l’appli que tu as choisie. Choisis Cinematic et tu arrives toujours ici.</string>
+    <string name="setting_home_why_xiaomi">HyperOS ne garde ses gestes que pour son propre accueil. Avec Cinematic par défaut, tu reviens avec les boutons en bas de l’écran.</string>
+    <string name="refused">Android a dit non ?</string>
+    <string name="refused_why">Il le fait avec les applis qui ne viennent pas d’un store. Ouvre la fiche de Cinematic, cherche « Autoriser les paramètres restreints », en général derrière les trois points en haut à droite, et touche cette option. Puis reviens ici et réessaie.</string>
+    <string name="refused_open">Ouvrir la fiche</string>
     <string name="setting_leave">Revenir à ton launcher</string>
     <string name="setting_leave_why">Cinematic s’efface et ton accueil d’avant revient. Quand tu le rouvres, on te demande lequel tu veux.</string>
     <string name="which_home">Quel accueil veux-tu utiliser ?</string>
@@ -167,6 +171,8 @@
     <string name="welcome_why">Voici ton nouvel accueil. Une minute suffit pour l’arranger : quatre choix et c’est tout. Et si tu changes d’avis, ils t’attendent dans les réglages.</string>
     <string name="welcome_start">C’est parti</string>
     <string name="welcome_skip">Choisissez pour moi</string>
+    <string name="welcome_last">Une dernière chose</string>
+    <string name="welcome_last_why">Choisis Cinematic comme accueil et tu le retrouves à chaque retour. Le reste est facultatif.</string>
     <string name="back">Retour</string>
     <string name="next">Suivant</string>
     <string name="weekday">%1$s</string>

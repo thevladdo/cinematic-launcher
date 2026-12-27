@@ -66,9 +66,13 @@
     <string name="setting_location">Posizione</string>
     <string name="setting_location_why">Ci basta la zona, non la via, e la usiamo solo per il meteo.</string>
     <string name="setting_gestures">Gesture di HyperOS</string>
-    <string name="setting_gestures_why">HyperOS tiene le gesture solo con il suo launcher, cioè la sua Home. Lascialo predefinito e attiva “%1$s”.</string>
+    <string name="setting_gestures_why">HyperOS tiene le gesture solo per la sua Home. Lasciala predefinita, apri “App scaricate” e attiva “%1$s”.</string>
     <string name="setting_home">Home predefinita</string>
     <string name="setting_home_why">Ogni volta che torni alla Home il tablet apre l’app che hai scelto. Scegli Cinematic e atterri sempre qui.</string>
+    <string name="setting_home_why_xiaomi">HyperOS tiene le gesture solo per la sua Home. Con Cinematic predefinita torni indietro con i pulsanti in fondo allo schermo.</string>
+    <string name="refused">Android ti ha detto di no?</string>
+    <string name="refused_why">Lo fa con le app che non arrivano da uno store. Apri la scheda di Cinematic, cerca la voce che consente le impostazioni con restrizioni (di solito è nei tre puntini in alto a destra) e toccala. Poi torna qui e riprova.</string>
+    <string name="refused_open">Apri la scheda</string>
     <string name="setting_leave">Torna al tuo launcher</string>
     <string name="setting_leave_why">Cinematic si fa da parte e torna la Home di prima. Quando lo riapri, ti chiediamo quale vuoi usare.</string>
     <string name="which_home">Quale Home vuoi usare?</string>
@@ -167,6 +171,8 @@
     <string name="welcome_why">Questa è la tua nuova Home. Per sistemarla basta un minuto: quattro scelte e via. E se cambi idea, le ritrovi tutte nelle impostazioni.</string>
     <string name="welcome_start">Iniziamo</string>
     <string name="welcome_skip">Fate voi</string>
+    <string name="welcome_last">Un’ultima cosa</string>
+    <string name="welcome_last_why">Imposta Cinematic come Home e la ritrovi ogni volta che torni indietro. Il resto è facoltativo.</string>
     <string name="back">Indietro</string>
     <string name="next">Avanti</string>
     <string name="weekday">%1$s</string>

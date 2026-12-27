@@ -66,9 +66,13 @@
     <string name="setting_location">Ubicación</string>
     <string name="setting_location_why">Nos basta la zona, no la calle, y solo la usamos para el tiempo.</string>
     <string name="setting_gestures">Gestos de HyperOS</string>
-    <string name="setting_gestures_why">HyperOS solo mantiene los gestos con su launcher, es decir, su inicio. Déjalo como predeterminado y activa «%1$s».</string>
+    <string name="setting_gestures_why">HyperOS solo mantiene los gestos con su propio inicio. Déjalo como predeterminado, abre «Aplicaciones descargadas» y activa «%1$s».</string>
     <string name="setting_home">Inicio predeterminado</string>
     <string name="setting_home_why">Cada vez que vuelves al inicio, la tablet abre la app que has elegido. Elige Cinematic y siempre aterrizas aquí.</string>
+    <string name="setting_home_why_xiaomi">HyperOS solo mantiene los gestos con su propio inicio. Con Cinematic como predeterminado, vuelves con los botones de la parte inferior de la pantalla.</string>
+    <string name="refused">¿Android te ha dicho que no?</string>
+    <string name="refused_why">Lo hace con las apps que no vienen de una tienda. Abre la ficha de Cinematic, busca «Permitir ajustes restringidos», normalmente en los tres puntos de arriba a la derecha, y tócalo. Luego vuelve aquí e inténtalo de nuevo.</string>
+    <string name="refused_open">Abrir la ficha</string>
     <string name="setting_leave">Volver a tu launcher</string>
     <string name="setting_leave_why">Cinematic se aparta y vuelve tu inicio de antes. Cuando lo abras otra vez, te preguntamos cuál quieres.</string>
     <string name="which_home">¿Qué inicio quieres usar?</string>
@@ -167,6 +171,8 @@
     <string name="welcome_why">Esta es tu nueva pantalla de inicio. Prepararla lleva un minuto: cuatro decisiones y listo. Y si cambias de idea, las tienes todas en los ajustes.</string>
     <string name="welcome_start">Empezamos</string>
     <string name="welcome_skip">Elegid vosotros</string>
+    <string name="welcome_last">Una última cosa</string>
+    <string name="welcome_last_why">Elige Cinematic como inicio y lo encontrarás cada vez que vuelvas. Lo demás es opcional.</string>
     <string name="back">Atrás</string>
     <string name="next">Siguiente</string>
     <string name="weekday">el %1$s</string>

@@ -1,6 +1,7 @@
 package cinematic.launcher
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityService
 import android.app.Application
 import android.app.LocaleManager
 import android.content.ComponentName
@@ -113,14 +114,16 @@ class Model(app: Application) : AndroidViewModel(app) {
     val ready = mutableStateMapOf<File, Boolean>()
     var weather by mutableStateOf<Weather?>(null); internal set
     var located by mutableStateOf(false); internal set
-    private var service by mutableStateOf(false)
+    private var service by mutableStateOf(serviceOn())
     /** The accessibility service is on and allowed to open Cinematic. */
     val redirecting get() = service && !left
 
     /** The user went back to the other launcher. Opening Cinematic again asks which one to use. */
     var left by mutableStateOf(prefs.getBoolean(LEFT, false)); private set
-    /** The question is on screen. Only on Xiaomi, elsewhere Android asks it. */
+    /** The question is on screen. Only with the accessibility service on, otherwise Android asks it. */
     var asking by mutableStateOf(false)
+    /** A trip to the settings changed nothing, so Android may have refused the permission. */
+    var denied by mutableStateOf(false)
 
     /** Sorts the row by hours watched. `prefs` still keeps the manual order. */
     var auto by mutableStateOf(prefs.getBoolean("auto", false)); private set
@@ -135,6 +138,8 @@ class Model(app: Application) : AndroidViewModel(app) {
     var shelves by mutableStateOf(saved("shelves", Shelves.CINEMA)); private set
     /** The first start is still choosing how the Home looks. */
     var welcoming by mutableStateOf(!prefs.getBoolean("welcomed", false)); internal set
+    /** Where the first start is. Saved because Android starts Cinematic again when it becomes the default Home. */
+    var step by mutableStateOf(prefs.getInt("step", -1)); private set
 
     var topics by mutableStateOf(prefs.getStringSet("topics", null).let { it ?: setOf(Topic.CINEMA.name) }.mapNotNull { n -> Topic.entries.find { it.name == n } }.toSet())
         private set
@@ -152,8 +157,12 @@ class Model(app: Application) : AndroidViewModel(app) {
     /** The other tops only talk about cinema, in the language of the app. */
     val editions get() = when (if (top == Top.PANELS) source else Source.OWN) { Source.OWN -> listOf(own); Source.CUSTOM -> listOf(custom); Source.BOTH -> listOf(own, custom) }.map { Edition(it, locale) }
 
-    /** On Xiaomi tablets Cinematic opens on top of the stock Home instead of replacing it. */
+    /** On Xiaomi tablets HyperOS turns off its gestures for any other Home. */
     val xiaomi = app.packageManager.queryIntentActivities(home, PackageManager.ResolveInfoFlags.of(0)).any { it.activityInfo.packageName in XIAOMI }
+    /** The gestures edition on a Xiaomi tablet can also open on top of the stock Home instead of replacing it. */
+    val gestures = xiaomi && app.packageManager.queryIntentServices(
+        Intent(AccessibilityService.SERVICE_INTERFACE).setPackage(app.packageName), PackageManager.ResolveInfoFlags.of(0),
+    ).isNotEmpty()
     var default by mutableStateOf(false); internal set
 
     private val tasteFile = File(app.noBackupFilesDir, "taste.json")
@@ -247,6 +256,7 @@ class Model(app: Application) : AndroidViewModel(app) {
     }
     fun dress(chosen: Bottom) { bottom = chosen; keep("bottom", chosen) }
     fun dress(chosen: Shelves) { shelves = chosen; keep("shelves", chosen) }
+    fun goTo(next: Int) { step = next; prefs.edit().putInt("step", next).apply() }
     fun welcomed() { welcoming = false; prefs.edit().putBoolean("welcomed", true).apply() }
 
     private fun keep(key: String, value: Enum<*>?) = prefs.edit().putString(key, value?.name).apply()
@@ -342,8 +352,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         }
         val now = System.currentTimeMillis()
         located = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        service = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-            .contains(ComponentName(ctx, HomeRedirectService::class.java).flattenToString())
+        service = serviceOn()
         default = ctx.packageManager.resolveActivity(home, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
             ?.activityInfo?.packageName == ctx.packageName
         if (default && left) leave(false)
@@ -362,6 +371,11 @@ class Model(app: Application) : AndroidViewModel(app) {
         loadArt()
         loadReleases()
     }
+
+    fun counting() = usage.allowed()
+
+    fun serviceOn() = Settings.Secure.getString(getApplication<Application>().contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        .contains("cinematic.launcher.HomeRedirectService")
 
     fun leave(yes: Boolean) {
         left = yes

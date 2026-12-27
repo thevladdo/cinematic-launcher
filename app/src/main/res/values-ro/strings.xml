@@ -66,9 +66,13 @@
     <string name="setting_location">Locație</string>
     <string name="setting_location_why">Ne ajunge zona, nu strada, și o folosim doar pentru vreme.</string>
     <string name="setting_gestures">Gesturi HyperOS</string>
-    <string name="setting_gestures_why">HyperOS păstrează gesturile doar cu launcherul lui, adică ecranul lui principal. Lasă-l implicit și activează „%1$s”.</string>
+    <string name="setting_gestures_why">HyperOS păstrează gesturile doar pentru ecranul lui principal. Lasă-l implicit, deschide „Aplicații descărcate” și activează „%1$s”.</string>
     <string name="setting_home">Ecran principal implicit</string>
     <string name="setting_home_why">De fiecare dată când revii la ecranul principal, tableta deschide aplicația aleasă. Alege Cinematic și ajungi mereu aici.</string>
+    <string name="setting_home_why_xiaomi">HyperOS păstrează gesturile doar pentru ecranul lui principal. Cu Cinematic implicit, revii cu butoanele din partea de jos a ecranului.</string>
+    <string name="refused">Android ți-a spus nu?</string>
+    <string name="refused_why">Așa face cu aplicațiile care nu vin dintr-un magazin. Deschide pagina Cinematic, caută „Permite setările restricționate”, de obicei în meniul cu trei puncte din dreapta sus, și atinge opțiunea. Apoi revino aici și încearcă din nou.</string>
+    <string name="refused_open">Deschide pagina</string>
     <string name="setting_leave">Înapoi la launcherul tău</string>
     <string name="setting_leave_why">Cinematic se dă la o parte și revine ecranul principal de dinainte. Când îl redeschizi, te întrebăm pe care îl vrei.</string>
     <string name="which_home">Ce ecran principal vrei să folosești?</string>
@@ -167,6 +171,8 @@
     <string name="welcome_why">Acesta e noul tău ecran principal. Îl aranjăm într-un minut: patru alegeri și gata. Iar dacă te răzgândești, le găsești pe toate în setări.</string>
     <string name="welcome_start">Începem</string>
     <string name="welcome_skip">Alegeți voi</string>
+    <string name="welcome_last">Încă un lucru</string>
+    <string name="welcome_last_why">Alege Cinematic ca ecran principal și îl găsești de fiecare dată când revii. Restul e opțional.</string>
     <string name="back">Înapoi</string>
     <string name="next">Înainte</string>
     <string name="weekday">%1$s</string>

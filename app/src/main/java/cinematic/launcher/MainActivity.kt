@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
     private var unlockedAt = 0L
     private var askedAt = 0L
     private var stopped = false
+    /** What a trip to the settings was meant to turn on. */
+    private var wanted: (() -> Boolean)? = null
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -61,7 +63,10 @@ class MainActivity : ComponentActivity() {
 
     private val picture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(model::hang) }
 
-    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        // Android stops asking after a refusal, and some tablets never ask. The settings page is always there.
+        if (it.resultCode != RESULT_OK && SystemClock.elapsedRealtime() - askedAt < 700) homeSettings()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,17 +82,25 @@ class MainActivity : ComponentActivity() {
             weather = { link("https://www.google.com/search?q=${enc(getString(R.string.weather_query))}&hl=${getString(R.string.language)}") },
             askPhoto = { picture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             askUsage = {
+                wanted = model::counting
                 val here = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", packageName, null))
                 if (!start(here, quiet = true)) start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             },
             askLocation = { askedAt = SystemClock.elapsedRealtime(); location.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
-            askHome = { if (!start(Intent(Settings.ACTION_HOME_SETTINGS), quiet = true)) start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) },
+            askHome = {
+                model.leave(false)
+                askedAt = SystemClock.elapsedRealtime()
+                if (!requestHome()) homeSettings()
+            },
             askRedirect = {
                 val back = model.left
                 model.leave(false)
-                if (!back || !model.redirecting) start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                if (!back || !model.redirecting) {
+                    wanted = model::serviceOn
+                    start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
             },
-            appInfo = { details(it.pkg) },
+            appInfo = { details(it.pkg) }, ownInfo = { details(packageName) },
             leave = { model.leave(true); start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) },
         )
         setContent {
@@ -105,16 +118,25 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (!model.left) return
-        if (model.xiaomi) { model.asking = true; return }
+        if (model.gestures && model.serviceOn()) { model.asking = true; return }
         // Android only offers Cinematic as Home if it can be one.
         model.canBeHome(true)
-        val roles = getSystemService(RoleManager::class.java)
-        if (roles.isRoleAvailable(RoleManager.ROLE_HOME)) homeRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+        requestHome()
     }
+
+    private fun requestHome(): Boolean {
+        val roles = getSystemService(RoleManager::class.java)
+        if (!roles.isRoleAvailable(RoleManager.ROLE_HOME) || roles.isRoleHeld(RoleManager.ROLE_HOME)) return false
+        homeRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+        return true
+    }
+    private fun homeSettings() { if (!start(Intent(Settings.ACTION_HOME_SETTINGS), quiet = true)) start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
 
     override fun onResume() {
         super.onResume()
         model.refresh()
+        wanted?.let { model.denied = !it() }
+        wanted = null
         // Unlocking into another app and coming Home later does not count as arriving from the lock screen.
         fromLock = offAt > 0 && (unlockedAt < offAt || SystemClock.elapsedRealtime() - unlockedAt < 3_000)
         if (stopped) arrivals++

@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,12 +46,13 @@ import cinematic.launcher.Model
 import cinematic.launcher.R
 import java.time.LocalDateTime
 
-/** The first start: the four choices about the look, one at a time. All of them stay in the settings. */
+/** The first start: the four choices about the look, one at a time, then the permissions. All of them stay in the settings. */
 @Composable
-fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, done: () -> Unit) {
-    var step by remember { mutableIntStateOf(-1) }
+fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissions: List<Setting>, done: () -> Unit) {
+    val last = Look.entries.size
+    val step = m.step
     var scene by remember { mutableStateOf<Scene?>(null) }
-    fun back() { if (scene != null) scene = null else step-- }
+    fun back() { if (scene != null) scene = null else m.goTo(step - 1) }
     BackHandler { if (step >= 0) back() }
     Box(
         Modifier.requiredSize(3000.dp, 2000.dp).background(SHEET).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } },
@@ -65,9 +65,15 @@ fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, done: ()
                 (fadeIn(tween(420, 120)) + slideInHorizontally(tween(760, 60, ExpoOut)) { it / 9 * way }) togetherWith
                     (fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { -it / 12 * way })
             }, label = "step",
-        ) { at -> if (at < 0) Hello(m, now, accent, { step = 0 }, done) else Step(Look.entries[at], m, now, accent, act, scene) { scene = it } }
+        ) { at ->
+            when (at) {
+                -1 -> Hello(m, now, accent, { m.goTo(0) }) { m.goTo(last) }
+                last -> Page(R.string.welcome_last, R.string.welcome_last_why) { Section(stringResource(R.string.permissions)) { Permissions(permissions) } }
+                else -> Look.entries[at].let { Page(it.label, it.why) { Chooser(it, m, now, accent, act, scene) { s -> scene = s } } }
+            }
+        }
         if (step >= 0) Row(Modifier.align(Alignment.Center).offset(y = 520.dp).width(1676.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Look.entries.indices.forEach { i ->
+            for (i in 0..last) {
                 val w by animateDpAsState(if (i == step) 64.dp else 12.dp, spring(.8f, 420f), label = "step")
                 val c by animateColorAsState(if (i <= step) Ink else Ink.copy(alpha = .25f), tween(320), label = "step")
                 Box(Modifier.size(w, 12.dp).background(c, CircleShape))
@@ -75,8 +81,8 @@ fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, done: ()
             Box(Modifier.weight(1f))
             Pill(stringResource(R.string.back)) { back() }
             // With a background open, the way on is to use it or to go back.
-            if (scene == null) Pill(stringResource(if (step == Look.entries.lastIndex) R.string.done else R.string.next), solid = true) {
-                if (step == Look.entries.lastIndex) done() else step++
+            if (scene == null) Pill(stringResource(if (step == last) R.string.done else R.string.next), solid = true) {
+                if (step == last) done() else m.goTo(step + 1)
             }
         }
     }
@@ -99,10 +105,10 @@ private fun Hello(m: Model, now: LocalDateTime, accent: Color?, start: () -> Uni
 }
 
 @Composable
-private fun Step(look: Look, m: Model, now: LocalDateTime, accent: Color?, act: Actions, scene: Scene?, show: (Scene?) -> Unit) = Box(Modifier.fillMaxSize()) {
+private fun Page(title: Int, why: Int, content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) {
     Column(Modifier.offset(122.dp, 76.dp).width(1676.dp)) {
-        T(stringResource(look.label), 72.sp, weight = FontWeight.Medium, lineHeight = 84.sp, spacing = (-2.4).sp)
-        T(stringResource(look.why), 27.sp, Modifier.padding(start = 3.dp, top = 6.dp, bottom = 34.dp), Soft)
-        Box(Modifier.height(830.dp)) { Chooser(look, m, now, accent, act, scene, show) }
+        T(stringResource(title), 72.sp, weight = FontWeight.Medium, lineHeight = 84.sp, spacing = (-2.4).sp)
+        T(stringResource(why), 27.sp, Modifier.padding(start = 3.dp, top = 6.dp, bottom = 34.dp), Soft)
+        Box(Modifier.height(830.dp)) { content() }
     }
 }

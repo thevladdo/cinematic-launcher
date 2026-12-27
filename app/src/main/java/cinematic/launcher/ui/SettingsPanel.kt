@@ -154,14 +154,7 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                     }
                 }
                 Section(stringResource(R.string.permissions)) {
-                    permissions.forEachIndexed { i, s ->
-                        if (i > 0) Line()
-                        Row(Modifier.fillMaxWidth().press(depth = .98f, onClick = s.open), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
-                            Titled(s.title, s.detail, Modifier.weight(1f))
-                            Box(Modifier.size(12.dp).background(if (s.on) Color(0xFF5BE3A0) else Color(0xFFFFB35C), CircleShape))
-                            T(stringResource(if (s.on) R.string.state_on else R.string.state_off), 21.sp, color = Soft)
-                        }
-                    }
+                    Permissions(permissions)
                 }
                 Section(stringResource(R.string.app_language), stringResource(R.string.app_language_why)) {
                     val all = listOf(null) + Lang.APP
@@ -236,7 +229,7 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
 }
 
 @Composable
-private fun Section(title: String, detail: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(
+fun Section(title: String, detail: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(32.dp)).padding(32.dp, 26.dp), Arrangement.spacedBy(18.dp),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -339,11 +332,22 @@ private fun Chip(text: String, on: Boolean, modifier: Modifier, onClick: () -> U
 ) { T(text, 21.sp, color = if (on) Color(0xFF11131F) else Ink, weight = FontWeight.Medium) }
 
 @Composable
-fun permissions(m: Model, act: Actions) = listOf(
-    Setting(stringResource(R.string.setting_hours), stringResource(R.string.setting_hours_why), m.months != null, act.askUsage),
-    Setting(stringResource(R.string.setting_location), stringResource(R.string.setting_location_why), m.located, act.askLocation),
-    if (m.xiaomi) Setting(
+fun Permissions(all: List<Setting>) = all.forEachIndexed { i, s ->
+    if (i > 0) Line()
+    Row(Modifier.fillMaxWidth().press(depth = .98f, onClick = s.open), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
+        Titled(s.title, s.detail, Modifier.weight(1f))
+        Box(Modifier.size(12.dp).background(if (s.on) Color(0xFF5BE3A0) else Color(0xFFFFB35C), CircleShape))
+        T(stringResource(if (s.on) R.string.state_on else R.string.state_off), 21.sp, color = Soft)
+    }
+}
+
+@Composable
+fun permissions(m: Model, act: Actions) = listOfNotNull(
+    Setting(stringResource(R.string.setting_home), stringResource(if (m.xiaomi) R.string.setting_home_why_xiaomi else R.string.setting_home_why), m.default, act.askHome),
+    if (m.gestures) Setting(
         stringResource(R.string.setting_gestures), stringResource(R.string.setting_gestures_why, stringResource(R.string.redirect_label)),
         m.redirecting, act.askRedirect,
-    ) else Setting(stringResource(R.string.setting_home), stringResource(R.string.setting_home_why), m.default, act.askHome),
+    ) else null,
+    Setting(stringResource(R.string.setting_hours), stringResource(R.string.setting_hours_why), m.months != null, act.askUsage),
+    Setting(stringResource(R.string.setting_location), stringResource(R.string.setting_location_why), m.located, act.askLocation),
 )

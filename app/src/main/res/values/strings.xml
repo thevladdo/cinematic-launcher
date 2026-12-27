@@ -68,9 +68,13 @@
     <string name="setting_location">Location</string>
     <string name="setting_location_why">We only need the area, not the street, and we only use it for the weather.</string>
     <string name="setting_gestures">HyperOS gestures</string>
-    <string name="setting_gestures_why">HyperOS keeps its gestures only with its own launcher, that is, its own Home. Leave it as the default and turn on “%1$s”.</string>
+    <string name="setting_gestures_why">HyperOS keeps its gestures only for its own Home. Leave that as the default, open “Downloaded apps” and turn on “%1$s”.</string>
     <string name="setting_home">Default Home</string>
     <string name="setting_home_why">The tablet opens the app you choose every time you go Home. Choose Cinematic and you’ll always land here.</string>
+    <string name="setting_home_why_xiaomi">HyperOS keeps its gestures only for its own Home. With Cinematic as the default, you go back with the buttons at the bottom of the screen.</string>
+    <string name="refused">Did Android say no?</string>
+    <string name="refused_why">It does that with apps that don’t come from a store. Open Cinematic’s page, look for “Allow restricted settings”, usually behind the three dots at the top right, and tap it. Then come back here and try again.</string>
+    <string name="refused_open">Open the page</string>
     <string name="setting_leave">Back to your launcher</string>
     <string name="setting_leave_why">Cinematic steps aside and your old Home comes back. Next time you open it, we’ll ask which one you want.</string>
     <string name="which_home">Which Home do you want to use?</string>
@@ -169,6 +173,8 @@
     <string name="welcome_why">This is your new Home. Setting it up takes a minute: four choices and you’re done. And if you change your mind, they’re all waiting in the settings.</string>
     <string name="welcome_start">Let’s start</string>
     <string name="welcome_skip">You choose for me</string>
+    <string name="welcome_last">One last thing</string>
+    <string name="welcome_last_why">Make Cinematic your Home and you’ll find it every time you go back. The rest is optional.</string>
     <string name="back">Back</string>
     <string name="next">Next</string>
     <string name="weekday">%1$s</string>

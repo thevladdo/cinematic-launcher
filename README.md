@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1">
+  <img src="https://img.shields.io/badge/version-1.1.1-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.1">
   <img src="https://img.shields.io/badge/Android-13%2B-27a9bd?style=flat-square&labelColor=11121c" alt="Android 13 or later">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1a7fdb?style=flat-square&labelColor=11121c" alt="Kotlin and Jetpack Compose">
 </p>
@@ -29,10 +29,10 @@ It also has:
 - Google News in the app’s language, in one of 44 others, or in both
 - eight animated backgrounds that follow the time of day and the app at the front of the row, or a photo of yours
 - an interface in English, Italian, Romanian, French and Spanish
-- a way to keep the HyperOS gestures, which Xiaomi turns off for other launchers
+- a second edition for Xiaomi tablets that keeps the HyperOS gestures
 - a button to go back to the launcher you had before
 
-It runs on tablets with Android 13 or later, in landscape only, either way up. The same APK works on Xiaomi tablets and on all the others.
+It runs on tablets with Android 13 or later, in landscape only, either way up.
 
 It was designed on a **Redmi Pad 2 Pro** (12.1", 2560×1600, 16:10). The 16:9, 3:2 and 4:3 formats have been checked on an emulator, not on real tablets.
 
@@ -53,7 +53,7 @@ You need a tablet with Android 13 or later.
 
 1. On the tablet, tap the download button at the top of this page or take the APK from the [latest release](https://github.com/thevladdo/cinematic-launcher/releases/latest), and open it. Android asks you to allow installs from the browser or file manager you used.
 2. Open **Cinematic** and choose how it looks, or let it choose for you.
-3. Tap the gear in the side bar and turn on the permissions you want.
+3. On the last page of the setup, tap **Default Home** and choose Cinematic. The other permissions are on the same page, and later in the settings.
 
 ### Permissions
 
@@ -61,25 +61,40 @@ They are all optional. Without one of them, you only lose the feature next to it
 
 | In the settings | What Android asks for | What it’s for |
 | --- | --- | --- |
+| **Default Home** | Default home app | Opening Cinematic when you go Home |
 | **Viewing hours** | Usage access | Counting the time spent in the apps on your home screen |
 | **Location** | Approximate location | Weather for your area |
-| **Default Home** | Default home app | Opening Cinematic when you go Home |
-| **HyperOS gestures** | Accessibility service | The same, on Xiaomi tablets |
 
-The last two are alternatives. Cinematic checks whether the tablet has Xiaomi’s launcher and shows only the one you need.
+### If Android refuses usage access
+
+Android restricts this permission for apps that don’t come from a store. The switch is grey, or a message says that access was denied. To allow it:
+
+1. Try to turn it on once. The option you need only appears after a refusal.
+2. Go back to Cinematic, which offers to open its own page in the tablet’s settings.
+3. Look for **Allow restricted settings**, usually behind the three dots at the top right, and tap it.
+4. Try again from Cinematic.
+
+The wording changes between Android and HyperOS versions.
 
 ### On Xiaomi tablets
 
-HyperOS disables its full-screen gestures when the default launcher isn’t Xiaomi’s. So leave **Xiaomi’s launcher as the default**, and turn on the accessibility service called **Cinematic: Home with gestures**.
+HyperOS turns off its full-screen gestures when the default launcher isn’t Xiaomi’s. With Cinematic as the default, you go back with the buttons at the bottom of the screen.
+
+If you want to keep the gestures, there’s a second edition, `Cinematic-gestures.apk`, in the [latest release](https://github.com/thevladdo/cinematic-launcher/releases/latest). Xiaomi’s launcher stays the default, and an accessibility service opens Cinematic on top of it.
 
 <p align="center">
   <img src="docs/images/gestures.svg" width="100%" alt="You go Home with the usual gesture, Xiaomi’s Home opens because it is still the default launcher, Android reports it to Cinematic’s accessibility service, and Cinematic opens.">
 </p>
 
-> [!TIP]
-> Android may refuse to turn on the service because the app didn’t come from a store. Try once, then open Cinematic’s page in the list of apps in the tablet’s settings, tap the three-dot menu and allow restricted settings. After that, the service can be turned on. The wording changes between HyperOS versions.
+Play Protect [blocks apps with an accessibility service](https://developers.google.com/android/play-protect/warning-dev-guidance) when they’re downloaded with a browser, so this edition has to be installed from a computer. Turn on USB debugging on the tablet, connect it and run:
 
-If you don’t use gestures, skip the service and set Cinematic as the default launcher in the tablet’s settings.
+```bash
+adb install -r Cinematic-gestures.apk
+```
+
+Then tap **HyperOS gestures** in Cinematic’s settings, open **Downloaded apps** and turn on **Cinematic: Home with gestures**. Leave Xiaomi’s launcher as the default.
+
+The two editions are the same app. Each one installs over the other and keeps your apps, hours and settings.
 
 ## User guide
 
@@ -87,7 +102,7 @@ If you don’t use gestures, skip the service and set Cinematic as the default l
 
 <p align="center"><img src="docs/images/welcome.webp" width="100%" alt="The welcome screen, with a button to start the setup and one to skip it"></p>
 
-**Let’s start** opens four questions: the top of the home screen, the bottom, the background and the app drawer. **You choose for me** skips everything and keeps the defaults.
+**Let’s start** opens four questions: the top of the home screen, the bottom, the background and the app drawer. **You choose for me** skips them and keeps the defaults. The last page is for the default Home and the permissions.
 
 <p align="center"><img src="docs/images/welcome-top.webp" width="100%" alt="The first step of the setup, with a preview of the home screen on the left and the three layouts for the top on the right"></p>
 
@@ -192,7 +207,7 @@ The look, the permissions and the language are on the left, app order and news o
 
 Tap **Back to your launcher** in the settings. Cinematic stops being the Home and the launcher you had before opens. If you have more than one, Android asks which.
 
-Cinematic stays installed with its history and settings. The next time you open it, it asks which Home you want to use. On Xiaomi tablets you don’t have to turn the accessibility service on again.
+Cinematic stays installed with its history and settings. The next time you open it, it asks which Home you want to use. In the gestures edition you don’t have to turn the accessibility service on again.
 
 ### Language
 
@@ -210,11 +225,11 @@ La prima volta che apri Cinematic ti chiede come vuoi la parte alta, la parte ba
 
 L’interfaccia segue la lingua del tablet, e dalle impostazioni puoi sceglierne un’altra fra italiano, inglese, romeno, francese e spagnolo. Le notizie possono arrivare nella lingua dell’app, in un’altra a tua scelta fra 44 o in entrambe.
 
-Per installarlo, scarica l’APK dall’[ultima release](https://github.com/thevladdo/cinematic-launcher/releases/latest) sul tablet, aprilo e attiva le autorizzazioni dalle impostazioni di Cinematic. Sono tutte facoltative.
+Per installarlo, scarica l’APK dall’[ultima release](https://github.com/thevladdo/cinematic-launcher/releases/latest) sul tablet e aprilo. Nell’ultima pagina della configurazione tocca **Home predefinita** e scegli Cinematic. Lì trovi anche le altre autorizzazioni, tutte facoltative.
 
-Per arrivare su Cinematic quando torni alla Home, tocca **Home predefinita** nelle impostazioni e scegli Cinematic.
+Android può negare l’accesso ai dati di utilizzo, perché l’app non arriva da uno store. In quel caso torna su Cinematic, che ti propone di aprire la sua scheda nelle impostazioni del tablet. Cerca la voce che consente le impostazioni con restrizioni, di solito nei tre puntini in alto a destra, toccala e riprova.
 
-Sui tablet Xiaomi si fa in un altro modo. Lascia predefinito il launcher di Xiaomi, altrimenti le gesture di sistema si disattivano, e accendi il servizio di accessibilità **Cinematic: Home con le gesture**. Se Android lo blocca, apri la pagina di Cinematic nell’elenco delle app del tablet, tocca il menu con i tre puntini e consenti le impostazioni con limitazioni. Poi riprova.
+Sui tablet Xiaomi le gesture a schermo intero funzionano solo con il launcher di Xiaomi. Con Cinematic predefinito torni indietro con i pulsanti in fondo allo schermo. Se vuoi tenere le gesture c’è una seconda edizione, `Cinematic-gestures.apk`, da installare con il computer. I passaggi sono in [On Xiaomi tablets](#on-xiaomi-tablets).
 
 Per tornare al launcher che avevi, tocca **Torna al tuo launcher** nelle impostazioni. Quando riapri Cinematic, ti viene chiesto quale Home vuoi usare.
 
@@ -236,7 +251,7 @@ To work, the app contacts these services:
 | Android’s geocoder | Your approximate position, to get the name of the town |
 | TVmaze | Requests for the calendar of new episodes and for the series pictures |
 
-The accessibility service only receives window changes from Xiaomi’s launcher. It can’t read what’s on the screen.
+The gestures edition has an accessibility service. It only receives window changes from Xiaomi’s launcher. It can’t read what’s on the screen.
 
 ## Data sources
 
@@ -253,12 +268,14 @@ You need JDK 17 or later and the Android 36 SDK. Set its path in `ANDROID_HOME` 
 ```bash
 git clone https://github.com/thevladdo/cinematic-launcher.git
 cd cinematic-launcher
-./gradlew :app:assembleRelease
+./gradlew :app:assembleStandardRelease
 ```
 
-The APK ends up in `app/build/outputs/apk/release/`. It’s signed with the debug key of the computer that builds it, and Android only updates an app when the key matches. To move from a published APK to one you built, you have to uninstall the first, which also deletes the history.
+The APK ends up in `app/build/outputs/apk/standard/release/`. For the edition with the HyperOS gestures, run `:app:assembleGesturesRelease`. The only difference is the accessibility service, declared in `app/src/gestures/AndroidManifest.xml`.
 
-To publish a version, attach the APK to a GitHub release and name it `Cinematic.apk`. The download button always points to the file with that name in the latest release.
+Both are signed with the debug key of the computer that builds them, and Android only updates an app when the key matches. To move from a published APK to one you built, you have to uninstall the first, which also deletes the history.
+
+To publish a version, attach the two APKs to a GitHub release as `Cinematic.apk` and `Cinematic-gestures.apk`. The download button always points to the first one in the latest release.
 
 ### Project layout
 
@@ -267,7 +284,7 @@ The code is in `app/src/main/java/cinematic/launcher/`.
 | Path | Contents |
 | --- | --- |
 | `MainActivity.kt`, `Model.kt` | Startup, home screen state, opening apps |
-| `HomeRedirectService.kt` | The accessibility service for HyperOS |
+| `HomeRedirectService.kt` | The accessibility service of the gestures edition |
 | `data/` | Viewing hours, news, news preferences, new series, weather, pictures |
 | `ui/` | The interface in Jetpack Compose, one file per part |
 | `ui/Background.kt`, `ui/Shaders.kt` | The backgrounds, eight AGSL shaders |
@@ -280,7 +297,7 @@ The interface is laid out on a 1920×1200 canvas. `MainActivity` sets the densit
 ### Tests
 
 ```bash
-./gradlew :app:testDebugUnitTest
+./gradlew :app:testStandardDebugUnitTest
 ```
 
 They run on the computer with Robolectric, no tablet or emulator needed. They cover how hours are counted, news selection, saved data and the main screens, including a check that no label is cut off in any of the five languages. The first run downloads Robolectric’s Android libraries.

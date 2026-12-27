@@ -6,7 +6,7 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * Xiaomi tablets only. HyperOS turns off its gestures when the default launcher is not its own, so the default stays
- * Xiaomi’s and this service opens Cinematic whenever that Home shows up. Other tablets just set Cinematic as default.
+ * Xiaomi’s and this service opens Cinematic whenever that Home shows up. Only the gestures edition declares it.
  */
 class HomeRedirectService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
