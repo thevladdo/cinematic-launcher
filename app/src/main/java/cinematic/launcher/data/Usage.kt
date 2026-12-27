@@ -71,7 +71,7 @@ class Usage(private val ctx: Context) {
 
     /**
      * Updates and returns the history: milliseconds by month and app. Android only keeps events for a few days, so each day is
-     * saved here. Months older than the previous one are merged into a single total.
+     * saved here. Version 1.0 merged old months into a single total, and those stay without days.
      */
     fun months(now: Long = System.currentTimeMillis()): Map<YearMonth, Map<String, Long>> = synchronized(Usage::class.java) {
         val zone = ZoneId.systemDefault()
@@ -100,18 +100,14 @@ class Usage(private val ctx: Context) {
             val month = out.getOrPut(YearMonth.parse(key.take(7))) { HashMap() }
             apps.keys().forEach { month.merge(it, apps.getLong(it), Long::plus) }
         }
-        val old = YearMonth.from(today).minusMonths(1)
-        saved.keys.filter { it.length > 7 && YearMonth.parse(it.take(7)) < old }.forEach {
-            edit.remove(it).putString(it.take(7), JSONObject(out.getValue(YearMonth.parse(it.take(7))) as Map<*, *>).toString())
-        }
         if (!edit.commit()) Log.w("Cinematic", "hours not saved")
         out
     }
 
-    /** Hours by day of the month, as of the last [months] call. Only for the current month and the one before. */
-    fun days(month: YearMonth): Map<Int, Map<String, Long>> = prefs.all.filterKeys { it.startsWith("$month-") }.entries.associate { (day, apps) ->
+    /** Hours by day, as of the last [months] call. */
+    fun days(): Map<LocalDate, Map<String, Long>> = prefs.all.filterKeys { it != LAST && it.length > 7 }.entries.associate { (day, apps) ->
         val o = JSONObject(apps as String)
-        day.takeLast(2).toInt() to o.keys().asSequence().associateWith(o::getLong)
+        LocalDate.parse(day) to o.keys().asSequence().associateWith(o::getLong)
     }
 
     private companion object { const val LAST = "last" }

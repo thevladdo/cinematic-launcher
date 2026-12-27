@@ -95,7 +95,7 @@ fun Rail(
         ) {
             if (i == 0) Box(
                 Modifier.align(Alignment.CenterStart).size(4.dp, 26.dp)
-                    .background(lerp(Color(moment.c1), Color.White, .35f), RoundedCornerShape(2.dp)),
+                    .background(lerp(Color(moment.tone), Color.White, .35f), RoundedCornerShape(2.dp)),
             )
             Glyph(icon, 32.dp, color = if (i == 0) Ink else Ink.copy(alpha = .62f), fill = i == 0)
         }

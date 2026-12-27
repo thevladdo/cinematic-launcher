@@ -25,16 +25,22 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import cinematic.launcher.data.Day
 import cinematic.launcher.data.News
+import cinematic.launcher.data.Release
 import cinematic.launcher.data.Source
 import cinematic.launcher.data.Weather
 import cinematic.launcher.ui.Actions
+import cinematic.launcher.ui.Bottom
 import cinematic.launcher.ui.Home
+import cinematic.launcher.ui.Look
+import cinematic.launcher.ui.Top
+import cinematic.launcher.ui.label
 import cinematic.launcher.ui.versus
 import java.io.File
 import java.time.Instant
@@ -72,6 +78,12 @@ class LanguageTest {
         }
     }
 
+    private fun lines(text: String): Int {
+        val out = ArrayList<TextLayoutResult>()
+        ui.onNodeWithText(text, substring = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(out)
+        return out.single().lineCount
+    }
+
     private fun check() {
         val model = Model(ApplicationProvider.getApplicationContext())
         repeat(200) { if (!model.loaded) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() } }
@@ -83,13 +95,27 @@ class LanguageTest {
         ui.setContent {
             BoxWithConstraints {
                 CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / 1920f, MAX_TEXT)) {
-                    Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, {}, none))
+                    Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, none, {}, none))
                 }
             }
         }
         settle(4_500)
-        look("first start")
+        look("welcome")
+        ui.onNodeWithText(s(R.string.welcome_start)).performClick()
+        for (l in Look.entries) {
+            look("welcome, $l")
+            if (l == Look.BACKGROUND) {
+                ui.onNodeWithText(s(R.string.prism)).performClick(); look("background")
+                ui.onNodeWithText(s(R.string.light_fixed)).performClick(); look("fixed light")
+                ui.onNodeWithText(s(R.string.light_day)).performClick(); look("background in use")
+                ui.onNodeWithText(s(R.string.back)).performClick(); settle()
+            }
+            ui.onNodeWithText(s(if (l == Look.entries.last()) R.string.done else R.string.next)).performClick()
+        }
+        settle(4_500); look("first start")
+        model.dress(Top.PANELS); model.dress(Bottom.COLUMNS); look("news and weather, empty")
         val month = YearMonth.now()
+        val longest = YearMonth.of(month.year - 1, 9)
         model.months = emptyMap(); model.weather = Weather("", -10, 2, true, List(4) { Day(LocalDate.now().plusDays(it + 1L), 61, 15, -10) })
         look("empty month")
         val long = List(3) { "a very long title ".repeat(12) + it }
@@ -97,11 +123,21 @@ class LanguageTest {
         look("news")
         assertTrue("the check misses texts that are cut off", long.all { "news: $it" in cut })
         cut -= long.map { "news: $it" }.toSet(); model.news = emptyList()
-        model.months = mapOf(month to mapOf("com.plexapp.android" to 5_999 * 60_000L), month.minusMonths(1) to mapOf("com.plexapp.android" to 60_000L))
+        model.months = mapOf(month to mapOf("com.plexapp.android" to 5_999 * 60_000L), month.minusMonths(1) to mapOf("com.plexapp.android" to 60_000L), longest to mapOf("com.plexapp.android" to 9_999 * 60_000L))
         look("home")
+        val release = Release(1, "The House of the Dragon", "HBO Max", LocalDate.now(), 2, 3, 90, "")
+        for (first in listOf(1 to 1, 2 to 1, 2 to 3)) {
+            model.releases = release.copy(season = first.first, episode = first.second) to release.copy(id = 2, date = LocalDate.now().plusDays(3), season = first.first, episode = first.second)
+            for (t in listOf(Top.LINE, Top.POSTER)) { model.dress(t); look("$t $first") }
+        }
+        for (b in Bottom.entries) { model.dress(b); look("$b") }
         ui.onNodeWithText(ui.activity.resources.versus(5_999 * 60_000L, 60_000L, month.minusMonths(1))).performClick(); look("history")
+        val name = longest.label(ui.activity.resources.locale)
+        ui.onNodeWithContentDescription("$name ${longest.year}", substring = true).performSemanticsAction(SemanticsActions.OnClick); look("history of $name")
+        assertEquals("the month is on one line", 1, lines("$name ${longest.year}"))
         presses++; settle()
-        ui.onNodeWithContentDescription(s(R.string.settings)).performClick(); look("settings")
+        ui.onNodeWithContentDescription(s(R.string.settings)).performClick(); look("settings, no news")
+        model.dress(Top.PANELS); look("settings")
         model.newsFrom(Source.BOTH); settle()
         ui.onNodeWithText(model.custom.label(ui.activity.resources.locale)).performClick(); look("languages")
         assertTrue(ui.onAllNodesWithText(model.custom.label(ui.activity.resources.locale)).fetchSemanticsNodes().size == 2)
@@ -110,7 +146,7 @@ class LanguageTest {
         val home = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
         val stock = ComponentName("com.miui.home", "com.miui.home.launcher.Launcher")
         shadowOf(ui.activity.packageManager).run { addActivityIfNotPresent(stock); addIntentFilterForActivity(stock, home) }
-        shown = Model(ApplicationProvider.getApplicationContext()).also { it.order(byHours = true) }
+        shown = Model(ApplicationProvider.getApplicationContext()).also { it.order(byHours = true); it.dress(Top.PANELS) }
         look("settings on Xiaomi, automatic order")
         ui.onNodeWithText(s(R.string.setting_gestures)).assertIsDisplayed()
         shown!!.asking = true; look("which Home")

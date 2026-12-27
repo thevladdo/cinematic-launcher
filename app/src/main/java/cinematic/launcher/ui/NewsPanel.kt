@@ -49,7 +49,7 @@ import cinematic.launcher.data.ago
 import cinematic.launcher.locale
 
 @Composable
-fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit, all: () -> Unit) = Box(modifier.glass()) {
+fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit, all: () -> Unit) = Box(modifier) {
     val locale = LocalResources.current.locale
     fun open(n: News) { m.read(n); link(n.link) }
     Row(Modifier.fillMaxWidth().padding(30.dp, 26.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +78,7 @@ fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit,
                     )
                     T("${ago(p[0].time, locale)}, ${p[0].source}", 18.sp, Modifier.offset(x, 180.dp).width(430.dp - x), Dim)
                 }
-                Box(Modifier.offset(474.dp, 2.dp).size(1.5.dp, 204.dp).background(Color(0x29FFFFFF)))
+                Box(Modifier.offset(474.dp, 2.dp).size(1.5.dp, 204.dp).background(Ink.copy(alpha = .16f)))
                 p.drop(1).forEachIndexed { k, n ->
                     Photo(
                         m, n,
@@ -98,7 +98,7 @@ fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit,
             repeat(pages.size) {
                 val on = pager.currentPage == it
                 val w by animateDpAsState(if (on) 26.dp else 10.dp, spring(0.8f, 500f), label = "dot")
-                Box(Modifier.size(w, 10.dp).background(if (on) Ink else Color(0x52FFFFFF), RoundedCornerShape(5.dp)))
+                Box(Modifier.size(w, 10.dp).background(if (on) Ink else Ink.copy(alpha = .32f), RoundedCornerShape(5.dp)))
             }
         }
     }

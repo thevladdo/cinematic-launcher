@@ -39,7 +39,7 @@ import java.time.format.TextStyle
 fun WeatherPanel(
     w: Weather?, located: Boolean, lost: Boolean, e: Entrance, modifier: Modifier, ask: () -> Unit, open: () -> Unit,
 ) =
-    Box(modifier.press(if (located) stringResource(R.string.weather) else null, 0.98f) { if (located) open() else ask() }.glass()) {
+    Box(modifier.press(if (located) stringResource(R.string.weather) else null, 0.98f) { if (located) open() else ask() }) {
         if (w == null) {
             Column(Modifier.align(Alignment.Center).padding(34.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
                 Sky(2, true, 110.dp) { 1f }
@@ -57,7 +57,7 @@ fun WeatherPanel(
         T("${w.temp}°", 92.sp, Modifier.offset(30.dp, 66.dp), weight = FontWeight.Light)
         Box(Modifier.align(Alignment.TopEnd).offset((-26).dp, 52.dp)) { Sky(w.code, w.day, 160.dp) { e.p(1.1f, 1.3f) } }
         T(stringResource(describe(w.code)), 22.sp, Modifier.offset(34.dp, 180.dp))
-        Box(Modifier.offset(34.dp, 222.dp).size(356.dp, 1.5.dp).background(Color(0x24FFFFFF)))
+        Box(Modifier.offset(34.dp, 222.dp).size(356.dp, 1.5.dp).background(Ink.copy(alpha = .16f)))
         val locale = LocalResources.current.locale
         Row(Modifier.offset(34.dp, 236.dp).width(356.dp), Arrangement.SpaceBetween) {
             w.days.forEachIndexed { i, d ->

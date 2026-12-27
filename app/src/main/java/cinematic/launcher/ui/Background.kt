@@ -1,25 +1,30 @@
 package cinematic.launcher.ui
 
 import android.graphics.Bitmap
+import android.graphics.Color as AColor
 import android.graphics.RuntimeShader
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -28,41 +33,63 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.scale
 import cinematic.launcher.R
+import java.io.File
 import kotlin.random.Random
+import kotlinx.coroutines.currentCoroutineContext
 
-enum class Moment(val greeting: Int, val base: Long, val c1: Long, val c2: Long, val c3: Long) {
-    MORNING(R.string.morning, 0xFF0A1220, 0xFFFF9A5A, 0xFFD9835F, 0xFFFFD0A0),
-    AFTERNOON(R.string.afternoon, 0xFF051525, 0xFF2A93E6, 0xFF2A86C9, 0xFF8FDCF2),
-    EVENING(R.string.evening, 0xFF05060C, 0xFF6D4BFF, 0xFF2F6FD0, 0xFF5FA9E6),
-    NIGHT(R.string.night, 0xFF020309, 0xFF343A96, 0xFF1D2C62, 0xFF3C4A86);
+/** The light of a part of the day: a clear morning, a sunset, the blue hour and a night with the lights off. */
+enum class Moment(val label: Int, val greeting: Int, val sky: Long, val ground: Long, val tone: Long, val deep: Long, val glow: Long, val bright: Float) {
+    MORNING(R.string.in_the_morning, R.string.morning, 0xFF3F8FEA, 0xFF9ADBF2, 0xFFFFB27A, 0xFF6BB4FF, 0xFFFFF0C2, .78f),
+    AFTERNOON(R.string.in_the_afternoon, R.string.afternoon, 0xFF2C1140, 0xFF9A3F22, 0xFFFF7A3C, 0xFFD0306A, 0xFFFFBE5C, .45f),
+    EVENING(R.string.in_the_evening, R.string.evening, 0xFF040A28, 0xFF143A8C, 0xFF5B7CFF, 0xFF1F55E0, 0xFFFFB98A, .3f),
+    NIGHT(R.string.at_night, R.string.night, 0xFF020205, 0xFF07080F, 0xFF4B55B8, 0xFF1A2154, 0xFF8E9BE0, 0f);
 
     companion object {
         fun at(hour: Int) = when (hour) { in 5..12 -> MORNING; in 13..17 -> AFTERNOON; in 18..22 -> EVENING; else -> NIGHT }
     }
 }
 
-enum class Scene(val label: Int) {
-    WAVES(R.string.waves), RIBBON(R.string.ribbon), SILK(R.string.silk), GLASS(R.string.glass), FLUID(R.string.fluid)
+/** [code] is the shader, null for the user’s own picture, which stays still. */
+enum class Scene(val label: Int, val code: String?) {
+    PHOTO(R.string.photo, null),
+    PRISM(R.string.prism, cinematic.launcher.ui.PRISM),
+    HORIZON(R.string.horizon, cinematic.launcher.ui.HORIZON),
+    FILM(R.string.film, cinematic.launcher.ui.FILM),
+    SATIN(R.string.satin, cinematic.launcher.ui.SATIN),
+    REEDS(R.string.reeds, cinematic.launcher.ui.REEDS),
+    PROJECTOR(R.string.projector, cinematic.launcher.ui.PROJECTOR),
+    AURORA(R.string.aurora, cinematic.launcher.ui.AURORA),
+    DUNES(R.string.dunes, cinematic.launcher.ui.DUNES),
+}
+
+/** How dark the veil over a background has to be for light text, from the brightness of its lightest areas. */
+fun veil(bright: Float) = (1 - .40f / bright.coerceAtLeast(.01f)).coerceIn(0f, .64f)
+
+/** Brightness that only one pixel in ten exceeds. */
+private fun brightness(img: ImageBitmap): Float {
+    val s = img.asAndroidBitmap().scale(32, 20)
+    val px = IntArray(32 * 20).also { s.getPixels(it, 0, 32, 0, 0, 32, 20) }
+    return px.map { (.30f * AColor.red(it) + .59f * AColor.green(it) + .11f * AColor.blue(it)) / 255 }.sorted()[px.size * 9 / 10]
 }
 
 /**
- * Colours of the moment. The app in front mostly tints [c1]: spread over all three, red on blue turns grey.
+ * Colours of the moment. The app in front mostly tints [tone]: spread over all of them, red on blue turns grey.
  * They are read only while drawing, so a transition does not recompose anything.
  */
-private class Light(private val base: State<Color>, private val c: List<State<Color>>, private val accent: State<Color>) {
-    val night get() = lerp(base.value, accent.value, .03f)
-    val c1 get() = lerp(c[0].value, accent.value, .7f)
-    val c2 get() = lerp(c[1].value, accent.value, .06f)
-    val c3 get() = lerp(c[2].value, accent.value, .1f)
+private class Light(private val c: List<State<Color>>, private val accent: State<Color>, val air: State<Float>) {
+    val sky get() = c[0].value
+    val ground get() = c[1].value
+    val tone get() = lerp(c[2].value, accent.value, .82f)
+    val deep get() = lerp(c[3].value, accent.value, .12f)
+    val glow get() = lerp(c[4].value, accent.value, .1f)
 }
 
 /** Brings a colour down to the brightness of [like], so a bright red still looks like night at night. */
@@ -71,82 +98,66 @@ private fun Color.dimmedTo(like: Color): Color {
     return if (k >= 1) this else Color(red * k, green * k, blue * k)
 }
 
-/** [accent] is the colour of the app in front, null when the row is empty. */
+/**
+ * [accent] is the colour of the app in front, null when the row is empty. The background drifts while [live]. The brighter it
+ * is, the darker the veil on top, deepest where the text is.
+ */
 @Composable
-fun Backdrop(scene: Scene, m: Moment, accent: Color?, e: Entrance, scroll: () -> Float, drawer: () -> Float) {
-    val slow = tween<Color>(2600, easing = PowerInOut)
-    val base = animateColorAsState(Color(m.base), slow, label = "base")
-    val c = listOf(m.c1, m.c2, m.c3).map { animateColorAsState(Color(it), slow, label = "light") }
-    val tone = animateColorAsState((accent ?: Color(m.c1)).dimmedTo(Color(m.c1)), tween(1100, easing = PowerInOut), label = "accent")
-    val light = remember { Light(base, c, tone) }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(light.night) }) {
-        Crossfade(scene, animationSpec = tween(900, easing = PowerInOut), label = "background") {
-            Box(Modifier.fillMaxSize()) {
-                when (it) {
-                    Scene.WAVES -> Waves(light, e, scroll, drawer)
-                    Scene.RIBBON -> Painted(RIBBON, light, e, scroll, drawer)
-                    Scene.SILK -> Painted(SILK, light, e, scroll, drawer)
-                    Scene.GLASS -> Painted(GLASS, light, e, scroll, drawer)
-                    Scene.FLUID -> Painted(FLUID, light, e, scroll, drawer)
-                }
+fun Backdrop(scene: Scene, photo: File?, m: Moment, accent: Color?, live: Boolean, e: Entrance, scroll: () -> Float, drawer: () -> Float, pace: Int = 2600) {
+    val slow = tween<Color>(pace, easing = PowerInOut)
+    val c = listOf(m.sky, m.ground, m.tone, m.deep, m.glow).map { animateColorAsState(Color(it), slow, label = "light") }
+    val tone = animateColorAsState((accent ?: Color(m.tone)).dimmedTo(Color(m.tone)).let { if (m == Moment.MORNING) lerp(it, Color(m.glow), .4f) else it }, tween(1100, easing = PowerInOut), label = "accent")
+    val air = animateFloatAsState(if (m == Moment.MORNING) 1f else 0f, tween(pace, easing = PowerInOut), label = "air")
+    val light = remember { Light(c, tone, air) }
+    val time = remember { mutableFloatStateOf(4f) }
+    val moving = live && scene.code != null
+    LaunchedEffect(moving) {
+        // Zero means the user turned animations off in Android's settings.
+        if (!moving || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        var before = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            // The drift is slow: thirty frames a second look the same and cost the battery less.
+            if (now - before < 32_000_000L) continue
+            time.floatValue += ((now - before) / 1e9f).coerceAtMost(.1f)
+            before = now
+        }
+    }
+    val picture = if (scene.code == null) rememberImage(photo) else null
+    val dark = remember(picture) { picture?.let { veil(brightness(it)) } }
+    val shade by animateFloatAsState(dark ?: veil(m.bright), tween(if (dark == null) pace else 700, easing = PowerInOut), label = "veil")
+    Box(
+        Modifier.fillMaxSize().background(Color.Black).drawWithContent {
+            drawContent()
+            if (shade > 0f) {
+                // Over a morning sky grey would look like dirt, so the veil is a deeper blue.
+                val veil = if (dark == null) lerp(VEIL, DAWN, air.value) else VEIL
+                drawRect(veil, alpha = shade * .87f)
+                drawRect(Brush.horizontalGradient(0f to veil, .78f to Color.Transparent), alpha = shade * .72f)
+                drawRect(Brush.verticalGradient(0f to veil, .3f to Color.Transparent, .46f to Color.Transparent, .86f to veil), alpha = shade * .8f)
             }
+        },
+    ) {
+        Crossfade(scene, Modifier.fillMaxSize(), tween(900, easing = PowerInOut), "background") {
+            if (it.code != null) Painted(it.code, light, time, e, scroll, drawer)
+            else picture?.let { p -> Image(p, null, Modifier.fillMaxSize().graphicsLayer { alpha = e.p(0f, 2.6f) }, contentScale = ContentScale.Crop) }
         }
     }
 }
 
-/** A background layer on a 1920x1200 canvas. It enters from ([dx], [dy]) and follows the row by [par] units per card. */
-@Composable
-private fun Fold(
-    e: Entrance, scroll: () -> Float, drawer: () -> Float, dx: Float, dy: Float, par: Float, masked: Boolean = false, draw: DrawScope.() -> Unit,
-) = Canvas(
-    // Offscreen clips at the edges of the layer. Moving it right keeps the cut off screen, even while scrolling.
-    Modifier.fillMaxSize().offset(if (masked) 100.dp else 0.dp).graphicsLayer {
-        val p = e.p(0f, 2.6f)
-        alpha = p
-        translationX = (1 - p) * dx.dp.toPx() - scroll().coerceIn(0f, 8f) * par.dp.toPx()
-        translationY = (1 - p) * dy.dp.toPx() - drawer() * par.dp.toPx() * 5
-        compositingStrategy = if (masked) CompositingStrategy.Offscreen else CompositingStrategy.ModulateAlpha
-    },
-) { scale(size.width / 1920f, size.height / 1200f, Offset.Zero) { translate(if (masked) -100f else 0f) { draw() } } }
-
-private fun shape(d: String) = PathParser().parsePathString(d).toPath()
-
-private fun line(x1: Int, y1: Int, x2: Int, y2: Int, vararg s: Pair<Float, Color>) =
-    Brush.linearGradient(*s, start = Offset(x1.toFloat(), y1.toFloat()), end = Offset(x2.toFloat(), y2.toFloat()))
-
-@Composable
-private fun Waves(l: Light, e: Entrance, scroll: () -> Float, drawer: () -> Float) {
-    val w1 = remember { shape("M-80 1020C140 760 420 600 690 440C980 270 1330 330 1640 -80L2140 -80L2140 1400L-80 1400z") }
-    val w2 = remember { shape("M1000 470C1300 360 1530 180 1610 -80L2140 -80L2140 1400L1000 1400z") }
-    val w3 = remember { shape("M1000 -80C1000 180 930 420 700 640C600 735 470 820 330 900L200 900L200 -80z") }
-    val w4 = remember { shape("M226 -80C232 120 190 260 -80 420L-80 -80z") }
-    val w5 = remember { shape("M-80 1010C60 850 180 790 330 740C260 900 240 1080 330 1400L-80 1400z") }
-
-    Fold(e, scroll, drawer, -220f, 0f, 8f) {
-        drawPath(w3, line(1000, 160, 620, 60, 0f to l.c3.copy(alpha = .42f), .5f to l.c2.copy(alpha = .12f), 1f to l.c2.copy(alpha = 0f)))
-    }
-    Fold(e, scroll, drawer, -160f, 0f, 4f) { drawPath(w4, line(230, 60, 0, 20, 0f to l.c3.copy(alpha = .45f), 1f to l.c2.copy(alpha = .12f))) }
-    Fold(e, scroll, drawer, -260f, 170f, 14f) {
-        drawPath(w1, line(560, 420, 860, 900, 0f to l.c1.copy(alpha = .85f), .22f to l.c1.copy(alpha = .34f), 1f to l.c2.copy(alpha = 0f)))
-    }
-    Fold(e, scroll, drawer, 240f, -140f, 10f, masked = true) {
-        drawPath(w2, line(1500, 40, 1800, 420, 0f to l.c3.copy(alpha = .75f), .3f to l.c2.copy(alpha = .4f), 1f to l.c2.copy(alpha = 0f)))
-        val mask = line(1180, 0, 1560, 0, 0f to Color.Transparent, 1f to Color.Black)
-        drawRect(mask, Offset(-200f, -200f), size * 1.6f, blendMode = BlendMode.DstIn)
-    }
-    Fold(e, scroll, drawer, 0f, 220f, 6f) { drawPath(w5, line(0, 900, 260, 1200, 0f to l.c2.copy(alpha = .5f), 1f to l.c2.copy(alpha = 0f))) }
-}
+private val VEIL = Color(0xFF080B1A)
+private val DAWN = Color(0xFF02285C)
 
 /** A shader background. It is computed on a small area and scaled up: the surfaces are soft and the grain hides the rest. */
 @Composable
-private fun Painted(code: String, l: Light, e: Entrance, scroll: () -> Float, drawer: () -> Float) {
+private fun Painted(code: String, l: Light, time: State<Float>, e: Entrance, scroll: () -> Float, drawer: () -> Float) {
     val shader = remember { RuntimeShader(code) }
     val brush = remember { ShaderBrush(shader) }
     val grain = remember { ShaderBrush(ImageShader(dust, TileMode.Repeated, TileMode.Repeated)) }
     BoxWithConstraints(
         Modifier.fillMaxSize().graphicsLayer { alpha = e.p(0f, 2.6f) }.drawWithContent {
             drawContent()
-            drawRect(grain, alpha = .055f, blendMode = BlendMode.Plus)
+            drawRect(grain, alpha = .24f, blendMode = BlendMode.Overlay)
         },
         Alignment.Center,
     ) {
@@ -154,21 +165,23 @@ private fun Painted(code: String, l: Light, e: Entrance, scroll: () -> Float, dr
         val cover = maxOf(maxWidth / 720.dp, maxHeight / 450.dp) * 1.02f
         Canvas(
             Modifier.requiredSize(720.dp, 450.dp).graphicsLayer {
-                // Offscreen keeps the finished drawing, which only runs again when colours or position change.
+                // Offscreen keeps the finished drawing, which only runs again when time, colours or position change.
                 compositingStrategy = CompositingStrategy.Offscreen
                 scaleX = cover; scaleY = cover
             },
         ) {
             fun put(name: String, c: Color) = shader.setFloatUniform(name, c.red, c.green, c.blue)
             shader.setFloatUniform("size", size.width, size.height)
+            shader.setFloatUniform("time", time.value)
             shader.setFloatUniform("phase", scroll().coerceIn(0f, 8f) * .22f + drawer() * .35f + (1 - e.p(0f, 3.2f)) * -.9f)
-            put("night", l.night); put("tone", l.c1); put("deep", l.c2); put("glow", l.c3)
+            shader.setFloatUniform("air", l.air.value)
+            put("sky", l.sky); put("ground", l.ground); put("tone", l.tone); put("deep", l.deep); put("glow", l.glow)
             drawRect(brush)
         }
     }
 }
 
-/** A tile of fine grain. It hides the banding of dark gradients. */
+/** A tile of film grain. It also hides the banding of dark gradients. */
 private val dust: ImageBitmap by lazy {
     val side = 256
     val r = Random(3)

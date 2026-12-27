@@ -17,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +59,8 @@ class MainActivity : ComponentActivity() {
         else if (unseen && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)) details(packageName)
     }
 
+    private val picture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(model::hang) }
+
     private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 if (app != null) start(app) else link("https://news.google.com/home?${model.editions.first().query}")
             },
             weather = { link("https://www.google.com/search?q=${enc(getString(R.string.weather_query))}&hl=${getString(R.string.language)}") },
+            askPhoto = { picture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             askUsage = {
                 val here = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", packageName, null))
                 if (!start(here, quiet = true)) start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))

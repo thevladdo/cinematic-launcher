@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.usage.UsageStatsManager
 import androidx.test.core.app.ApplicationProvider
 import cinematic.launcher.data.Usage
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
@@ -36,13 +37,14 @@ class StoreTest {
         film(at(2026, 12, 31, 22, 30), at(2027, 1, 1, 0, 40))
         var all = Usage(ctx).months(at(2027, 1, 1, 10))
         assertEquals(120L, minutes(all, 2026, 11)); assertEquals(150L, minutes(all, 2026, 12)); assertEquals(40L, minutes(all, 2027, 1))
-        assertEquals(mapOf(1 to 40L), Usage(ctx).days(YearMonth.of(2027, 1)).mapValues { it.value["n"]!! / 60_000 })
-        assertEquals(mapOf(10 to 60L, 31 to 90L), Usage(ctx).days(YearMonth.of(2026, 12)).mapValues { it.value["n"]!! / 60_000 })
+        val days = mapOf(LocalDate.of(2026, 11, 20) to 120L, LocalDate.of(2026, 12, 10) to 60L, LocalDate.of(2026, 12, 31) to 90L, LocalDate.of(2027, 1, 1) to 40L)
+        assertEquals(days, Usage(ctx).days().mapValues { it.value["n"]!! / 60_000 })
 
-        // Android forgets everything, months go by and old days are merged: the totals stay the same.
+        // Android forgets everything, months go by: totals and days stay the same.
         ShadowUsageStatsManager.reset()
         Usage(ctx).months(at(2027, 1, 20, 10))
         repeat(2) { all = Usage(ctx).months(at(2027, 4, 2, 10 + it)) }
         assertEquals(120L, minutes(all, 2026, 11)); assertEquals(150L, minutes(all, 2026, 12)); assertEquals(40L, minutes(all, 2027, 1))
+        assertEquals(days, Usage(ctx).days().mapValues { it.value["n"]!! / 60_000 })
     }
 }

@@ -3,6 +3,7 @@ package cinematic.launcher
 import android.app.Application
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -37,8 +38,14 @@ import androidx.test.core.app.ApplicationProvider
 import cinematic.launcher.data.News
 import cinematic.launcher.data.Topic
 import cinematic.launcher.ui.Actions
+import cinematic.launcher.ui.Bottom
 import cinematic.launcher.ui.Home
+import cinematic.launcher.ui.Moment
 import cinematic.launcher.ui.Scene
+import cinematic.launcher.ui.Shelves
+import cinematic.launcher.ui.Top
+import cinematic.launcher.ui.seats
+import cinematic.launcher.ui.spell
 import cinematic.launcher.ui.versus
 import java.io.File
 import java.time.Instant
@@ -47,6 +54,7 @@ import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -78,6 +86,7 @@ class HomeTest {
 
     @Before fun start() {
         model = Model(ApplicationProvider.getApplicationContext<Application>())
+        model.welcomed()
         repeat(200) { if (!model.loaded) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() } }
         check(model.loaded) { "the app list did not load" }
         model.apps = listOf(
@@ -91,9 +100,9 @@ class HomeTest {
             month to mapOf(NETFLIX to 327 * MIN + 40_000, PRIME to 182 * MIN + 40_000, DISNEY to 32 * MIN, HBO to 40_000L, "calc" to 900 * MIN),
             month.minusMonths(1) to mapOf(NETFLIX to 200 * MIN, HBO to 156 * MIN, "calc" to 5 * MIN),
         )
-        model.days = mapOf(1 to mapOf(NETFLIX to 327 * MIN, PRIME to 182 * MIN), LocalDate.now().dayOfMonth to mapOf(DISNEY to 32 * MIN))
+        model.days = mapOf(month.atDay(1) to mapOf(NETFLIX to 327 * MIN, PRIME to 182 * MIN), LocalDate.now() to mapOf(DISNEY to 32 * MIN))
         val none = {}
-        val act = Actions({ a, _ -> opened += a.pkg; true }, {}, none, none, none, none, none, none, {}, none)
+        val act = Actions({ a, _ -> opened += a.pkg; true }, {}, none, none, none, none, none, none, none, {}, none)
         ui.mainClock.autoAdvance = false
         ui.setContent {
             BoxWithConstraints {
@@ -130,17 +139,18 @@ class HomeTest {
         ui.onNodeWithText("3 h 5 min more", substring = true).assertIsDisplayed()
     }
 
-    @Test fun tapOnTheTotalOpensTheHistoryAndAColumnShowsItsMonth() {
+    @Test fun tapOnTheTotalOpensTheHistoryAndAMonthTakesTheStage() {
         val before = month.minusMonths(1)
-        ui.onNodeWithText("3 h 5 min more", substring = true).performClick(); settle(3_000)
-        ui.onNodeWithText("History").assertIsDisplayed()
+        ui.onNodeWithText("3 h 5 min more", substring = true).performClick(); settle(3_000); draw()
+        ui.onNodeWithText("Close").assertIsDisplayed()
         ui.onNodeWithContentDescription("${before.year}, 5 h 56 min", substring = true).performClick(); settle()
         ui.onNodeWithText("2 h 36 min").assertIsDisplayed()
-        ui.onNodeWithText("No hours the month before, so nothing to compare").assertIsDisplayed()
+        ui.onNodeWithText("You took 12 seats in", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("5 hours, 56 minutes").assertIsDisplayed()
         ui.onRoot().performTouchInput { down(Offset(px(960f), px(1000f))); repeat(12) { moveBy(Offset(0f, -px(45f)), 16) }; up() }; settle()
-        ui.onNodeWithText("Search apps").assertDoesNotExist()
+        ui.onNodeWithText("What shall we open?").assertDoesNotExist()
         ui.onNodeWithText("Close").performClick(); settle()
-        ui.onNodeWithText("History").assertDoesNotExist()
+        ui.onNodeWithText("Close").assertDoesNotExist()
     }
 
     @Test fun automaticOrderFollowsTheHoursAndManualComesBack() {
@@ -175,20 +185,93 @@ class HomeTest {
         assertEquals(HBO, model.row.first()); assertEquals(200f, left("HBO Max"), 1f); assertRowAligned()
     }
 
+    private fun saved() = Model(ApplicationProvider.getApplicationContext<Application>())
+
     @Test fun everyBackgroundIsDrawnAndTheChoiceIsKept() {
-        for (s in Scene.entries) {
+        for (s in Scene.entries - Scene.PHOTO) {
             ui.onNodeWithContentDescription("Settings").performClick(); settle(); draw()
+            ui.onNodeWithText("Change background").performClick(); settle(); draw()
             ui.onNodeWithText(ui.activity.getString(s.label)).performClick(); settle(); draw()
-            assertEquals(s, Model(ApplicationProvider.getApplicationContext<Application>()).scene)
+            if (s != Scene.PRISM) { assertNotEquals("only looking at it", s, saved().scene); ui.onNodeWithText("Use this background").performClick(); settle() }
+            assertEquals(s, saved().scene)
             presses++; settle(); draw()
         }
     }
 
+    @Test fun aFixedLightStaysUntilTheDayIsPickedAgain() {
+        ui.onNodeWithContentDescription("Settings").performClick(); settle()
+        ui.onNodeWithText("Change background").performClick(); settle()
+        ui.onNodeWithText("Satin").performClick(); settle()
+        ui.onNodeWithText("Always the same").performClick(); settle(); draw()
+        ui.onNodeWithText("Afternoon").performClick(); settle(); draw()
+        assertEquals(null, saved().fixed)
+        ui.onNodeWithText("Use this background").performClick(); settle()
+        assertEquals(Moment.AFTERNOON, saved().fixed)
+        ui.onNodeWithText("Satin").performClick(); settle()
+        ui.onNodeWithText("Use this background").assertDoesNotExist()
+        ui.onNodeWithText("Follows the day").performClick(); settle()
+        ui.onNodeWithText("Use this background").performClick(); settle()
+        assertEquals(null, saved().fixed)
+        ui.onNodeWithText("Your photo").assertDoesNotExist()
+        ui.onNodeWithText("Add a photo").assertIsDisplayed()
+    }
+
+    @Test fun newsChoicesWaitForNewsAtTheTop() {
+        model.dress(Top.LINE)
+        ui.onNodeWithContentDescription("Settings").performClick(); settle(); draw()
+        ui.onNodeWithText("Custom").assertDoesNotExist()
+        ui.onNodeWithText("Change it").performClick(); settle(); draw()
+        ui.onNodeWithText("News and weather").performClick(); settle()
+        ui.onNodeWithContentDescription("Back").performClick(); settle(); draw()
+        ui.onNodeWithText("Change it").assertDoesNotExist()
+        ui.onNodeWithText("Custom").assertExists()
+    }
+
+    @Test fun aPhotoBecomesTheBackgroundAndSurvivesARestart() {
+        ui.onNodeWithContentDescription("Settings").performClick(); settle()
+        ui.onNodeWithText("Change background").performClick(); settle()
+        val file = File(ui.activity.cacheDir, "white.png")
+        file.outputStream().use { Bitmap.createBitmap(400, 250, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        model.hang(Uri.fromFile(file))
+        repeat(200) { if (model.photo == null) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() } }
+        settle(); draw()
+        ui.onNodeWithText("Use this background").performClick(); settle(); draw()
+        ui.onNodeWithText("Edit").assertIsDisplayed()
+        assertEquals(Scene.PHOTO, saved().scene)
+        assertTrue(saved().photo!!.length() > 0)
+    }
+
+    @Test fun everyTopAndBottomIsDrawnWithAndWithoutData() {
+        for (empty in listOf(false, true)) {
+            if (empty) { model.months = emptyMap(); model.days = emptyMap() }
+            for (i in Bottom.entries.indices) { model.dress(Bottom.entries[i]); model.dress(Top.entries[i % Top.entries.size]); settle(); draw() }
+        }
+        assertEquals(Bottom.COLUMNS, saved().bottom)
+    }
+
+    @Test fun theFirstStartGoesThroughEveryChoiceOnce() {
+        ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("launcher", 0).edit().remove("welcomed").commit()
+        model.welcoming = true; settle(4_000); draw()
+        ui.onNodeWithText("Let’s start").performClick(); settle(); draw()
+        ui.onNodeWithText("Poster").performClick(); settle(); draw()
+        ui.onNodeWithText("Next").performClick(); settle()
+        ui.onNodeWithText("Reel").performClick(); settle(); draw()
+        ui.onNodeWithText("Next").performClick(); settle(); draw()
+        ui.onNodeWithText("Ribbed").performClick(); settle(); draw()
+        ui.onNodeWithText("Next").assertDoesNotExist()
+        ui.onNodeWithText("Use this background").performClick(); settle()
+        ui.onNodeWithText("Next").performClick(); settle()
+        ui.onNodeWithText("Classic").performClick(); settle(); draw()
+        ui.onNodeWithText("Done").performClick(); settle(4_500)
+        ui.onNodeWithText("Classic").assertDoesNotExist()
+        saved().run { assertEquals(listOf(Top.POSTER, Bottom.REEL, Scene.REEDS, Shelves.CLASSIC, false), listOf(top, bottom, scene, shelves, welcoming)) }
+    }
+
     @Test fun theFirstMonthHasNoHistoryToOpen() {
-        model.months = mapOf(month to mapOf(NETFLIX to MIN)); model.days = mapOf(1 to mapOf(NETFLIX to MIN)); settle(); draw()
+        model.months = mapOf(month to mapOf(NETFLIX to MIN)); model.days = mapOf(month.atDay(1) to mapOf(NETFLIX to MIN)); settle(); draw()
         ui.onNodeWithText("See the history").assertDoesNotExist()
         ui.onNodeWithContentDescription("1 min").performTouchInput { click() }; settle()
-        ui.onNodeWithText("History").assertDoesNotExist()
+        ui.onNodeWithText("Close").assertDoesNotExist()
         model.months = emptyMap(); model.days = emptyMap(); settle(); draw()
         ui.onNodeWithText("No films yet", substring = true).assertIsDisplayed()
         ui.onNodeWithContentDescription("No days with films").assertIsDisplayed()
@@ -199,6 +282,11 @@ class HomeTest {
         assertEquals("3 h 5 min in più rispetto a novembre", res.versus(541 * MIN, 356 * MIN, YearMonth.of(2026, 11)))
         assertEquals("20 min in meno rispetto ad agosto", res.versus(10 * MIN, 30 * MIN, YearMonth.of(2026, 8)))
         assertEquals("Come a novembre", res.versus(30 * MIN, 30 * MIN + 900, YearMonth.of(2026, 11)))
+        assertEquals("Non hai occupato poltrone a novembre", res.seats(0, "novembre"))
+        assertEquals("Hai occupato una poltrona ad agosto", res.seats(1, "agosto"))
+        assertEquals("Hai occupato 55 poltrone a dicembre", res.seats(55, "dicembre"))
+        assertEquals("41 ore e 25 minuti", res.spell((41 * 60 + 25) * MIN))
+        assertEquals("13 ore", res.spell(13 * 60 * MIN))
     }
 
     @Test fun swipeMovesFocusAndHomeReturnsToTheFirst() {
@@ -268,7 +356,7 @@ class HomeTest {
 
     @Test fun comingBackFromAnAppShowsTheHomeNotTheDrawer() {
         openDrawer()
-        ui.onNodeWithText("Plex").performClick(); settle(300)
+        ui.onNodeWithText("Calculator").performClick(); settle(300)
         comeBack()
         ui.onNodeWithText("Calculator").assertDoesNotExist()
     }
@@ -284,15 +372,15 @@ class HomeTest {
 
     @Test fun aSlowPullNeverLeavesTheDrawerHalfOpen() {
         openDrawer()
-        val top = ui.onNodeWithText("Search apps").fetchSemanticsNode().positionInRoot.y
+        val top = ui.onNodeWithText("What shall we open?").fetchSemanticsNode().positionInRoot.y
         ui.onRoot().performTouchInput { down(Offset(px(900f), px(700f))); repeat(10) { moveBy(Offset(0f, px(9f)), 60) }; up() }
         settle()
-        assertEquals(top, ui.onNodeWithText("Search apps").fetchSemanticsNode().positionInRoot.y, 1f)
+        assertEquals(top, ui.onNodeWithText("What shall we open?").fetchSemanticsNode().positionInRoot.y, 1f)
     }
 
     @Test fun backClosesTheAppMenuBeforeTheDrawer() {
         openDrawer()
-        ui.onNodeWithText("Plex").performTouchInput { longClick() }; settle()
+        ui.onNodeWithText("Calculator").performTouchInput { longClick() }; settle()
         ui.onNodeWithText("App info").assertIsDisplayed()
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; settle()
         ui.onNodeWithText("App info").assertDoesNotExist()
@@ -300,8 +388,8 @@ class HomeTest {
     }
 
     @Test fun theIndexLetsGoWhenTheAppListChanges() {
-        openDrawer()
-        ui.onRoot().performTouchInput { down(Offset(px(1836f), px(700f))) }; settle(300)
+        model.dress(Shelves.CLASSIC); openDrawer()
+        ui.onRoot().performTouchInput { down(Offset(px(254f), px(668f))) }; settle(300)
         model.apps = model.apps.drop(1); settle(300)
         ui.onRoot().performTouchInput { up() }; settle()
         ('A'..'Z').forEach { l -> ui.onAllNodesWithText("$l").assertCountEquals(1) }
@@ -332,7 +420,7 @@ class HomeTest {
                             ui.onRoot().performTouchInput { down(Offset(r.nextFloat() * 2559, px(650f))) }; settle(600)
                             ui.onRoot().performTouchInput { repeat(20) { moveBy(Offset(dx, 0f), 16) } }; settle(r.nextLong(600))
                             ui.onRoot().performTouchInput { if (r.nextInt(4) == 0) cancel() else up() }; settle(4_000)
-                            val covered = listOf("Search apps", "History").any { ui.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+                            val covered = listOf("What shall we open?", "Close").any { ui.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
                             if (!covered && model.row.isNotEmpty()) assertRowAligned()
                         }
                         6 -> presses++
@@ -340,10 +428,13 @@ class HomeTest {
                         8 -> ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
                         9 -> model.fill(all.filter { r.nextInt(5) > 0 })
                         10 -> {
-                            model.days = List(31) { d -> d + 1 to model.row.associateWith { r.nextLong(200) * MIN } }.filter { r.nextBoolean() }.toMap()
+                            model.days = List(month.lengthOfMonth()) { d -> month.atDay(d + 1) to model.row.associateWith { r.nextLong(200) * MIN } }.filter { r.nextBoolean() }.toMap()
                             model.months = if (r.nextBoolean()) null else mapOf(month to model.row.associateWith { r.nextLong(400) * MIN })
                         }
-                        13 -> model.paint(Scene.entries.random(r))
+                        13 -> {
+                            model.paint(Scene.entries.random(r)); model.light(Moment.entries.randomOrNull(r).takeIf { r.nextBoolean() })
+                            model.dress(Top.entries.random(r)); model.dress(Bottom.entries.random(r)); model.dress(Shelves.entries.random(r))
+                        }
                         12 -> { model.saveRow(); model.order(byHours = r.nextBoolean()) }
                         11 -> ui.onRoot().performTouchInput { swipe(Offset(px(960f), px(1000f)), Offset(px(960f), px(300f)), 200) }
                     }
@@ -351,8 +442,8 @@ class HomeTest {
                     if (it % 8 == 0) draw()
                 }
                 model.fill(all); presses++; settle(4_000); draw()
-                ui.onNodeWithText("Search apps").assertDoesNotExist()
-                ui.onNodeWithText("History").assertDoesNotExist()
+                ui.onNodeWithText("What shall we open?").assertDoesNotExist()
+                ui.onNodeWithText("Close").assertDoesNotExist()
                 ui.onNodeWithText("Done").assertDoesNotExist()
                 if (model.row.isNotEmpty()) assertRowAligned()
                 model.row.clear(); model.row += listOf(NETFLIX, PRIME, DISNEY, HBO); settle()
@@ -376,7 +467,7 @@ class HomeTest {
         ui.onNodeWithText("Add app").performClick(); settle()
         ui.onNodeWithText("Which app shall we put on Home?").assertIsDisplayed()
         ui.onRoot().performTouchInput { down(Offset(px(960f), px(110f))); repeat(20) { moveBy(Offset(0f, px(70f)), 16) }; up() }; settle()
-        ui.onNodeWithText("Search apps").assertDoesNotExist()
+        ui.onNodeWithText("What shall we open?").assertDoesNotExist()
         openDrawer()
         ui.onNodeWithText("Which app shall we put on Home?").assertDoesNotExist()
     }
@@ -392,6 +483,7 @@ class HomeTest {
     }
 
     @Test fun openingANewsTeachesAndTheProfileCanBeCleared() {
+        model.dress(Top.PANELS)
         model.news = listOf(News("Ferrari on track", "Source", "https://example.com/1", Instant.now(), File("none"), Topic.SPORTS)); settle()
         ui.onNodeWithText("Ferrari on track").performClick(); settle()
         assertEquals(1.0, model.taste.topics["SPORTS"]!!, .001)
@@ -405,7 +497,7 @@ class HomeTest {
 
     @Test fun fewerNewsWhileOnTheLastPageDoNotCrash() {
         fun news(n: Int) = List(n) { News("Title $it", "Source", "https://example.com/$it", Instant.now(), File("none-$it")) }
-        model.news = news(15); settle()
+        model.dress(Top.PANELS); model.news = news(15); settle()
         repeat(2) { ui.onRoot().performTouchInput { swipe(Offset(px(1300f), px(300f)), Offset(px(700f), px(300f)), 120) }; settle() }
         ui.onNodeWithText("Title 6").assertIsDisplayed()
         model.news = news(2); settle(); draw()
@@ -417,8 +509,8 @@ class HomeTest {
         ui.onRoot().performTouchInput { down(Offset(px(960f), px(1000f))); repeat(12) { moveBy(Offset(0f, -px(45f)), 16) }; up() }
         settle()
         ui.onNodeWithText("Calculator").assertIsDisplayed()
-        ui.onNodeWithText("Plex").performClick(); settle()
-        assertEquals(listOf("com.plexapp.android"), opened)
+        ui.onNodeWithText("Calculator").performClick(); settle()
+        assertEquals(listOf("calc"), opened)
         presses++; settle()
         ui.onNodeWithText("Calculator").assertDoesNotExist()
     }

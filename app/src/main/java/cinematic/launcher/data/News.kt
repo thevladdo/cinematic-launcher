@@ -34,8 +34,9 @@ fun ago(t: Instant, locale: Locale): String {
     }
 }
 
-/** Sections of Google News, named as in the feed’s address. */
+/** Sections of Google News, named as in the feed’s address. [CINEMA] is not one of them: it is a search. */
 enum class Topic(val label: Int) {
+    CINEMA(R.string.cinema),
     NATION(R.string.nation), WORLD(R.string.world), BUSINESS(R.string.business), TECHNOLOGY(R.string.technology),
     ENTERTAINMENT(R.string.entertainment), SCIENCE(R.string.science), SPORTS(R.string.sports), HEALTH(R.string.health)
 }
@@ -88,6 +89,24 @@ data class Edition(val lang: Lang, val region: String) {
 const val SHOWN = 15
 private const val MAX_FEEDS = 9
 
+private fun address(t: Topic?, c: Edition): String {
+    val words = when (c.lang) {
+        Lang.EN -> "intitle:movie OR intitle:film OR intitle:\"TV series\""
+        Lang.IT -> "intitle:film OR intitle:\"serie tv\""
+        Lang.RO -> "intitle:film OR intitle:filmul OR intitle:serial OR intitle:serialul"
+        Lang.FR -> "intitle:film OR intitle:cinéma OR intitle:\"série TV\""
+        Lang.ES -> "intitle:película OR intitle:cine OR intitle:\"nueva serie\""
+        else -> null
+    }
+    val path = when {
+        t == null -> "?"
+        t == Topic.CINEMA && words != null -> "/search?q=${enc("($words) when:3d")}&"
+        t == Topic.CINEMA -> "/headlines/section/topic/${Topic.ENTERTAINMENT.name}?"
+        else -> "/headlines/section/topic/${t.name}?"
+    }
+    return "https://news.google.com/rss$path${c.query}"
+}
+
 /** One article per section in turn, so the first section does not fill the panel. */
 fun mix(lists: List<List<News>>): List<News> =
     (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinctBy { it.title }
@@ -121,7 +140,7 @@ class NewsFeed(private val cache: File) {
 
     private suspend fun read(t: Topic?, c: Edition) = withContext(Dispatchers.IO) {
         runCatching {
-            val raw = fetch("https://news.google.com/rss${if (t == null) "" else "/headlines/section/topic/${t.name}"}?${c.query}")
+            val raw = fetch(address(t, c))
             parse(raw)
             rss(t, c).writeBytes(raw)
         }

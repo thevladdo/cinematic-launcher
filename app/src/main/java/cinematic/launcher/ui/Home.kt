@@ -1,9 +1,8 @@
 package cinematic.launcher.ui
 
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -59,20 +57,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import cinematic.launcher.AppEntry
 import cinematic.launcher.Model
 import cinematic.launcher.R
-import cinematic.launcher.locale
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -80,7 +75,7 @@ import kotlinx.coroutines.launch
 
 class Actions(
     val launch: (AppEntry, Rect?) -> Boolean, val link: (String) -> Unit, val allNews: () -> Unit, val weather: () -> Unit,
-    val askUsage: () -> Unit, val askLocation: () -> Unit, val askHome: () -> Unit, val askRedirect: () -> Unit,
+    val askPhoto: () -> Unit, val askUsage: () -> Unit, val askLocation: () -> Unit, val askHome: () -> Unit, val askRedirect: () -> Unit,
     val appInfo: (AppEntry) -> Unit, val leave: () -> Unit,
 )
 
@@ -148,10 +143,13 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
         }
     }
 
-    val moment = Moment.at(now.hour)
+    val moment = m.fixed ?: Moment.at(now.hour)
     val apps = m.row.mapNotNull(m::app)
     val at by remember { derivedStateOf { row.pos.value.roundToInt() } }
     val covered by remember { derivedStateOf { drawer.p.value > 0f || history.value > 0f } }
+    val resting by remember { derivedStateOf { !covered && settings.value == 0f } }
+    /** Apps to rate and track films are on Home too, but nobody watches anything there. */
+    val watched = apps.filter { brandOf(it.pkg)?.diary != true }
     val focus = apps.getOrNull(at.coerceIn(0, (apps.size - 1).coerceAtLeast(0)))
 
     fun open(a: AppEntry) {
@@ -171,7 +169,7 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
     }
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.capture(waves)) { Backdrop(m.scene, moment, focus?.let(::toneOf), e, { row.pos.value }, { drawer.p.value }) }
+        Box(Modifier.capture(waves)) { Backdrop(m.scene, m.photo, moment, focus?.let(::toneOf), active && resting && !m.welcoming, e, { row.pos.value }, { drawer.p.value }) }
         Box(
             Modifier.align(Alignment.Center).size(1920.dp, 1200.dp)
                 .draggable(
@@ -179,49 +177,49 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
                     onDragStopped = { if (free()) drawer.settle(-it / unit / SHEET_TRAVEL) },
                 ),
         ) {
+            // A layer that fades or blurs cuts what goes past its edge. This one is larger than the screen, so it still covers it when it shrinks.
+            val margin = margin() + DpSize(110.dp, 110.dp)
+            val whole = Modifier.requiredSize(1920.dp + margin.width * 2, 1200.dp + margin.height * 2)
             Box(
-                Modifier.fillMaxSize().graphicsLayer {
+                whole.graphicsLayer {
                     val away = maxOf(drawer.p.value, zoom.value, history.value.coerceAtMost(1f))
                     val z = 1 - .07f * drawer.p.value + .06f * zoom.value + .05f * (1 - back.value)
                     scaleX = z; scaleY = z; alpha = back.value
                     translationY = -20.dp.toPx() * drawer.p.value
                     val r = (away * 16).roundToInt().dp.toPx()
                     renderEffect = if (r > 0f) BlurEffect(r, r) else null
-                },
+                }.padding(margin.width, margin.height),
             ) {
-                Header(now, moment, e)
-                NewsPanel(
-                    m, e, Modifier.offset(640.dp, 104.dp).size(784.dp, 356.dp).enter(e, .75f, 1f, dy = 46.dp, from = .97f),
-                    act.link, act.allNews,
-                )
-                WeatherPanel(
-                    m.weather, m.located, m.weatherLost, e,
-                    Modifier.offset(1452.dp, 104.dp).size(424.dp, 356.dp).enter(e, .87f, 1f, dy = 46.dp, from = .97f),
-                    act.askLocation, act.weather,
-                )
                 val editing by animateFloatAsState(if (row.edit) 1f else 0f, tween(if (row.edit) 520 else 360, easing = ExpoOut), label = "edit")
-                if (editing < 1f) HoursPanel(
-                    apps, m.months, m.days, focus, now.toLocalDate(), e,
-                    Modifier.offset(200.dp, 842.dp).size(1676.dp, 280.dp)
-                        .graphicsLayer { alpha = 1 - editing; translationY = 24.dp.toPx() * editing },
-                    act.askUsage, { show(history, true) },
-                )
-                Box(Modifier.fillMaxSize().capture(cards)) {
-                    AppRow(m, row, e, active && !covered, ::open) { drawer.picking = true; drawer.go(true) }
+                // Settings take the place of the whole Home, apart from the rail.
+                Box(whole.graphicsLayer { alpha = 1 - settings.value.coerceIn(0f, 1f) }.padding(margin.width, margin.height)) {
+                    Header(m, now, e, act, margin)
+                    if (editing < 1f) HoursPanel(
+                        m.bottom, watched, m.months, m.days, focus, now.toLocalDate(), e,
+                        Modifier.offset(200.dp, 842.dp).size(1676.dp, 290.dp)
+                            .graphicsLayer { alpha = 1 - editing; translationY = 24.dp.toPx() * editing },
+                        act.askUsage, { show(history, true) },
+                    )
+                    Box(Modifier.fillMaxSize().capture(cards)) {
+                        AppRow(m, row, e, active && resting, ::open) { drawer.picking = true; drawer.go(true) }
+                    }
+                    if (editing > 0f) Row(
+                        Modifier.offset(200.dp, 880.dp).width(1676.dp).graphicsLayer { alpha = editing; translationY = 26.dp.toPx() * (1 - editing) },
+                        Arrangement.spacedBy(24.dp), Alignment.CenterVertically,
+                    ) {
+                        T(
+                            stringResource(if (m.auto) R.string.edit_auto else R.string.edit_manual),
+                            28.sp, Modifier.weight(1f), Soft, lines = 2, lineHeight = 36.sp,
+                        )
+                        Pill(stringResource(R.string.add_app)) { drawer.picking = true; drawer.go(true) }
+                        Pill(stringResource(R.string.done), solid = true) { row.edit = false }
+                    }
                 }
                 // Drawn after AppRow, which is as wide as the screen and would take its touches.
-                Rail(e, moment, m, act, { row.under(m.row) }, listOf(waves, cards), ::goHome, { drawer.go(true) }) { show(settings, true) }
-                if (editing > 0f) Row(
-                    Modifier.offset(200.dp, 880.dp).width(1676.dp).graphicsLayer { alpha = editing; translationY = 26.dp.toPx() * (1 - editing) },
-                    Arrangement.spacedBy(24.dp), Alignment.CenterVertically,
-                ) {
-                    T(
-                        stringResource(if (m.auto) R.string.edit_auto else R.string.edit_manual),
-                        28.sp, Modifier.weight(1f), Color(0xFFDFE3F2), lines = 2, lineHeight = 36.sp,
-                    )
-                    Pill(stringResource(R.string.add_app)) { drawer.picking = true; drawer.go(true) }
-                    Pill(stringResource(R.string.done), solid = true) { row.edit = false }
-                }
+                Rail(
+                    e, moment, m, act, { row.under(m.row) * (1 - settings.value.coerceIn(0f, 1f)) }, listOf(waves, cards), ::goHome,
+                    { show(settings, false); drawer.go(true) },
+                ) { show(settings, settings.value == 0f) }
             }
             if (covered) Box(
                 // Larger than the canvas, to cover the edges of screens that are not 16:10.
@@ -229,9 +227,15 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
                     .background(Color(0xFF04050B))
                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); drawer.go(false); show(history, false) } },
             )
-            HistoryPanel({ history.value }, apps, m.months.orEmpty()) { show(history, false) }
+            HistoryPanel({ history.value }, watched, m.months.orEmpty(), m.days) { show(history, false) }
             Drawer(m, drawer, { a, r -> act.launch(a, r) }, act.appInfo)
-            SettingsPanel({ settings.value }, m, settingsList(m, act) { show(settings, false) }, moment, focus?.let(::toneOf)) { show(settings, false) }
+            SettingsPanel({ settings.value }, m, permissions(m, act), { show(settings, false); act.leave() }, now, focus?.let(::toneOf), act) { show(settings, false) }
+            AnimatedVisibility(m.welcoming, enter = EnterTransition.None, exit = fadeOut(tween(700)), label = "welcome") {
+                Welcome(m, now, focus?.let(::toneOf), act) {
+                    m.welcomed()
+                    scope.launch { clock.snapTo(0f); clock.animateTo(3.4f, tween(3400, easing = LinearEasing)) }
+                }
+            }
             WhichHome(m, act)
         }
         launching?.let { Curtain(it, zoom::value) }
@@ -256,18 +260,6 @@ private fun BoxScope.WhichHome(m: Model, act: Actions) = AnimatedVisibility(
             }
         }
     }
-}
-
-@Composable
-private fun Header(now: LocalDateTime, moment: Moment, e: Entrance) = Column(Modifier.offset(200.dp, 116.dp).width(430.dp)) {
-    val locale = LocalResources.current.locale
-    val day = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale) }
-    val hour = DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm")
-    T(now.format(day).replaceFirstChar(Char::uppercase), 30.sp, Modifier.enter(e, .55f, .6f, dy = 14.dp), Color(0xFFB9BFD6))
-    val big = style(148.sp, weight = FontWeight.Light).copy(lineHeight = 156.sp)
-    Rolling(now.format(hour), { big }, Modifier.offset(x = (-6).dp), e, .45f)
-    Spacer(Modifier.height(30.dp))
-    Crossfade(moment.greeting, Modifier.enter(e, 1.1f, .6f, dy = 14.dp), tween(600), label = "greeting") { T(stringResource(it), 46.sp) }
 }
 
 @Composable

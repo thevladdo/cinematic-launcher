@@ -14,6 +14,7 @@ import cinematic.launcher.data.Lang
 import cinematic.launcher.data.News
 import cinematic.launcher.data.Source
 import cinematic.launcher.data.ago
+import cinematic.launcher.ui.Top
 import java.io.File
 import java.time.Instant
 import java.util.Locale
@@ -53,13 +54,14 @@ class ModelTest {
     @Test @Config(qualifiers = "it-rIT") fun newsFollowTheTabletUntilAnotherChoiceIsMadeAndItIsKept() {
         val m = Model(ctx)
         assertEquals(listOf(Lang.IT), langs(m)); assertEquals(Lang.RO, m.custom)
-        m.newsFrom(Source.BOTH); assertEquals(listOf(Lang.IT, Lang.RO), langs(Model(ctx)))
+        m.newsFrom(Source.BOTH); assertEquals("only the news at the top has a language", listOf(Lang.IT), langs(Model(ctx)))
+        m.dress(Top.PANELS); assertEquals(listOf(Lang.IT, Lang.RO), langs(Model(ctx)))
         m.customize(Lang.FR); m.newsFrom(Source.CUSTOM); assertEquals(listOf(Lang.FR), langs(Model(ctx)))
     }
 
     @Test @Config(qualifiers = "ro-rRO") fun theCustomLanguageIsNeverTheMainOne() {
         val m = Model(ctx)
-        m.newsFrom(Source.BOTH); assertEquals(listOf(Lang.RO, Lang.EN), langs(m))
+        m.dress(Top.PANELS); m.newsFrom(Source.BOTH); assertEquals(listOf(Lang.RO, Lang.EN), langs(m))
         m.customize(Lang.IT); assertEquals(listOf(Lang.RO, Lang.IT), langs(m))
         RuntimeEnvironment.setQualifiers("it-rIT"); m.refresh()
         assertEquals("the tablet now uses the custom language", listOf(Lang.IT, Lang.RO), langs(m))

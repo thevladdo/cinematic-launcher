@@ -18,12 +18,14 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -260,17 +262,16 @@ fun AppRow(m: Model, s: RowState, e: Entrance, live: Boolean, open: (AppEntry) -
 @Composable
 private fun AddCard(add: () -> Unit) = Column(
     Modifier.fillMaxSize().press(stringResource(R.string.add_to_home), .97f, add).clip(RoundedCornerShape(38.dp))
-        .background(Color(0x473C4262)).border(1.5.dp, Color(0x26FFFFFF), RoundedCornerShape(38.dp)),
+        .background(Ink.copy(alpha = .08f)).border(1.5.dp, Ink.copy(alpha = .16f), RoundedCornerShape(38.dp)),
     Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-) { Glyph(Icons.PLUS, 40.dp, color = Soft); T(stringResource(R.string.add_app), 25.sp, color = Color(0xFFD5D9EA), weight = FontWeight.Medium) }
+) { Glyph(Icons.PLUS, 40.dp, color = Soft); T(stringResource(R.string.add_app), 25.sp, color = Soft, weight = FontWeight.Medium) }
 
 @Composable
 private fun Card(
     m: Model, app: AppEntry, focused: Boolean, live: Boolean, edit: Boolean, held: Boolean, near: () -> Float, lit: () -> Float, d: () -> Float,
     modifier: Modifier, onTap: () -> Unit, remove: () -> Unit,
 ) {
-    val brand = brandOf(app.pkg)
-    val color = brand?.color ?: app.tint
+    val color = toneOf(app)
     val shape = RoundedCornerShape(38.dp)
     val source = remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
@@ -292,18 +293,7 @@ private fun Card(
             }
             .then(modifier).clickable(source, null, onClick = onTap),
     ) {
-        val fill = listOf(brand?.from ?: lerp(color, Color.Black, .86f), brand?.to ?: lerp(color, Color.Black, .45f))
-        Box(Modifier.fillMaxSize().clip(shape).background(Brush.linearGradient(fill))) {
-            if (brand != null) Scene(m, brand, live, near, d)
-            Column(
-                // On the left only when a series picture is on the right.
-                if (brand != null) Modifier.padding(start = 38.dp).fillMaxHeight().width(240.dp) else Modifier.fillMaxSize(),
-                Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-            ) {
-                if (brand != null) brand.logo() else Image(app.icon, null, Modifier.size(104.dp).clip(RoundedCornerShape(30.dp)))
-                if (brand == null || brand.captioned) T(app.label, 27.sp, weight = FontWeight.Medium)
-            }
-        }
+        Face(m, app, live, Modifier.fillMaxSize().clip(shape), near, d)
         Box(Modifier.fillMaxSize().border(1.5.dp, Color(0x26FFFFFF), shape))
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = near() * lit() }.border(4.dp, Color(0xFFF3F1FF), shape))
         val arrow = tween<Float>(if (focused) 420 else 160, if (focused) 180 else 0, ExpoOut)
@@ -334,14 +324,7 @@ private fun Scene(m: Model, brand: Brand, live: Boolean, near: () -> Float, d: (
     LaunchedEffect(live, files.size) { while (live && files.size > 1) { delay(12_000); i++ } }
     val img = rememberImage(files[i % files.size]) ?: return
     Crossfade(img, Modifier.fillMaxSize(), tween(1100, easing = PowerInOut), label = "scene") {
-        Box(
-            Modifier.fillMaxSize().padding(start = 176.dp)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; clip = true }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Brush.horizontalGradient(.02f to Color.Transparent, .5f to Color.Black), blendMode = BlendMode.DstIn)
-                },
-        ) {
+        Box(Modifier.fillMaxSize().fadeLeft()) {
             Image(
                 it, null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -350,6 +333,54 @@ private fun Scene(m: Model, brand: Brand, live: Boolean, near: () -> Float, d: (
                     translationX = -d().coerceIn(-1f, 1f) * 14.dp.toPx()
                 },
             )
+        }
+    }
+}
+
+/** The front of a card: the pictures of the app with its logo or icon. */
+@Composable
+fun Face(m: Model, app: AppEntry, live: Boolean, modifier: Modifier, near: () -> Float = { 0f }, d: () -> Float = { 0f }) {
+    val brand = brandOf(app.pkg)
+    val color = toneOf(app)
+    val fill = listOf(brand?.from ?: lerp(color, Color.Black, .86f), brand?.to ?: lerp(color, Color.Black, .45f))
+    Box(modifier.background(Brush.linearGradient(fill))) {
+        if (brand?.wall == true) Posters(m, brand) else if (brand != null) Scene(m, brand, live, near, d)
+        Column(
+            // On the left only when there are pictures on the right.
+            if (brand?.scenes?.isNotEmpty() == true) Modifier.padding(start = 38.dp).fillMaxHeight().width(240.dp) else Modifier.fillMaxSize(),
+            Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+        ) {
+            if (brand != null) brand.logo() else Image(app.icon, null, Modifier.size(104.dp).clip(RoundedCornerShape(30.dp)))
+            if (brand == null || brand.captioned) T(app.label, 27.sp, weight = FontWeight.Medium)
+        }
+    }
+}
+
+/** Leaves room for the logo and lets the picture fade in from there. */
+private fun Modifier.fadeLeft() = padding(start = 176.dp)
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; clip = true }
+    .drawWithContent {
+        drawContent()
+        drawRect(Brush.horizontalGradient(.08f to Color.Transparent, .6f to Color.Black), blendMode = BlendMode.DstIn)
+    }
+
+/** A slanted wall of posters. Each app starts from a different one, so two of them side by side do not look the same. */
+@Composable
+private fun Posters(m: Model, brand: Brand) {
+    val files = brand.scenes.map(m.art::file).filter { m.ready[it] == true }
+    val from = brands.indexOf(brand) * 4
+    Box(Modifier.fillMaxSize().fadeLeft(), Alignment.Center) {
+        Row(Modifier.requiredSize(350.dp, 480.dp).graphicsLayer { rotationZ = 12f }, Arrangement.spacedBy(10.dp)) {
+            repeat(3) { x ->
+                Column(Modifier.offset(y = (x * -46).dp), Arrangement.spacedBy(10.dp)) {
+                    repeat(4) { y ->
+                        val img = rememberImage(files.getOrNull((from + x * 4 + y) % brand.scenes.size))
+                        Box(Modifier.size(110.dp, 160.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x14FFFFFF))) {
+                            if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                    }
+                }
+            }
         }
     }
 }

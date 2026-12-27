@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,11 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,8 +64,10 @@ val ExpoOut: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 val PowerInOut: Easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 
 val Ink = Color(0xFFF5F6FB)
-val Soft = Color(0xFFC3C8DC)
-val Dim = Color(0xFFAAB0C8)
+val Soft = Color(0xFFE4E8F5)
+val Dim = Color(0xFFB0B6CE)
+/** Text on a shape filled with [Ink]. */
+val Paper = Color(0xFF11131F)
 
 /** Hanken Grotesk, one variable file for every weight. Its license is in licenses/. */
 @OptIn(ExperimentalTextApi::class)
@@ -80,6 +83,14 @@ fun T(
     text, modifier, style(size, color, weight).copy(lineHeight = lineHeight, letterSpacing = spacing),
     maxLines = lines, overflow = TextOverflow.Ellipsis,
 )
+
+/** How far the screen goes past the 1920 x 1200 canvas on each side. It is zero both ways only at 16:10. */
+@Composable
+fun margin(): DpSize {
+    val screen = LocalWindowInfo.current.containerSize
+    val unit = LocalDensity.current.density
+    return DpSize(((screen.width / unit - 1920) / 2).coerceAtLeast(0f).dp, ((screen.height / unit - 1200) / 2).coerceAtLeast(0f).dp)
+}
 
 @Composable
 fun style(size: TextUnit, color: Color = Ink, weight: FontWeight = FontWeight.Normal) = TextStyle(
@@ -134,13 +145,8 @@ fun rememberImage(file: File?): ImageBitmap? {
     return img
 }
 
-fun Modifier.glass(radius: Dp = 40.dp) = this
-    .clip(RoundedCornerShape(radius))
-    .background(Brush.linearGradient(listOf(Color(0x664A547A), Color(0x851A1D2E), Color(0x751E2034))))
-    .border(1.5.dp, Color(0x17FFFFFF), RoundedCornerShape(radius))
-
 @Composable
 fun Pill(text: String, modifier: Modifier = Modifier, solid: Boolean = false, onClick: () -> Unit) = Box(
     modifier.press(onClick = onClick).clip(RoundedCornerShape(40.dp))
-        .background(if (solid) Color(0xFFF1F2FB) else Color(0x24FFFFFF)).padding(34.dp, 20.dp),
-) { T(text, 24.sp, color = if (solid) Color(0xFF11131F) else Ink, weight = FontWeight.Medium) }
+        .background(if (solid) Ink else Ink.copy(alpha = .14f)).padding(34.dp, 20.dp),
+) { T(text, 24.sp, color = if (solid) Paper else Ink, weight = FontWeight.Medium) }

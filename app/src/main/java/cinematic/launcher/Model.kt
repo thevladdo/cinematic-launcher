@@ -13,7 +13,9 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color as AColor
+import android.graphics.ImageDecoder
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.os.LocaleList
 import android.os.Process
@@ -38,6 +40,8 @@ import cinematic.launcher.data.HttpError
 import cinematic.launcher.data.Lang
 import cinematic.launcher.data.News
 import cinematic.launcher.data.NewsFeed
+import cinematic.launcher.data.Release
+import cinematic.launcher.data.ReleaseSource
 import cinematic.launcher.data.SaveHours
 import cinematic.launcher.data.Source
 import cinematic.launcher.data.Taste
@@ -45,12 +49,18 @@ import cinematic.launcher.data.Topic
 import cinematic.launcher.data.Usage
 import cinematic.launcher.data.Weather
 import cinematic.launcher.data.WeatherSource
+import cinematic.launcher.data.highlights
 import cinematic.launcher.data.sections
+import cinematic.launcher.ui.Bottom
+import cinematic.launcher.ui.Moment
 import cinematic.launcher.ui.Scene
+import cinematic.launcher.ui.Shelves
+import cinematic.launcher.ui.Top
 import cinematic.launcher.ui.brandOf
 import cinematic.launcher.ui.brands
 import java.io.File
 import java.text.Collator
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -89,14 +99,16 @@ class Model(app: Application) : AndroidViewModel(app) {
     private val usage = Usage(app)
     private val feed = NewsFeed(app.cacheDir)
     private val sky = WeatherSource(app)
+    private val schedule = ReleaseSource(File(app.cacheDir, "releases.json"))
+    val stills = Art(File(app.cacheDir, "releases"))
     val art = Art(File(app.filesDir, "art"))
 
     var apps by mutableStateOf<List<AppEntry>>(emptyList()); internal set
     val row = mutableStateListOf<String>()
     /** Milliseconds by month and package. Null without usage access. */
     var months by mutableStateOf<Map<YearMonth, Map<String, Long>>?>(emptyMap()); internal set
-    /** Milliseconds by day of the current month and package. */
-    var days by mutableStateOf<Map<Int, Map<String, Long>>>(emptyMap()); internal set
+    /** Milliseconds by day and package. */
+    var days by mutableStateOf<Map<LocalDate, Map<String, Long>>>(emptyMap()); internal set
     var news by mutableStateOf<List<News>>(emptyList()); internal set
     val ready = mutableStateMapOf<File, Boolean>()
     var weather by mutableStateOf<Weather?>(null); internal set
@@ -113,10 +125,22 @@ class Model(app: Application) : AndroidViewModel(app) {
     /** Sorts the row by hours watched. `prefs` still keeps the manual order. */
     var auto by mutableStateOf(prefs.getBoolean("auto", false)); private set
 
-    var scene by mutableStateOf(Scene.entries.find { it.name == prefs.getString("scene", null) } ?: Scene.WAVES); private set
+    var scene by mutableStateOf(saved("scene", Scene.PRISM)); private set
+    /** The light that stays all day, null when it follows the hour. */
+    var fixed by mutableStateOf(Moment.entries.find { it.name == prefs.getString("moment", null) }); private set
+    /** The picture behind [Scene.PHOTO]. */
+    var photo by mutableStateOf(prefs.getString("photo", null)?.let { File(app.filesDir, it) }); private set
+    var top by mutableStateOf(saved("top", Top.LINE)); private set
+    var bottom by mutableStateOf(saved("bottom", Bottom.SEATS)); private set
+    var shelves by mutableStateOf(saved("shelves", Shelves.CINEMA)); private set
+    /** The first start is still choosing how the Home looks. */
+    var welcoming by mutableStateOf(!prefs.getBoolean("welcomed", false)); internal set
 
-    var topics by mutableStateOf(prefs.getStringSet("topics", null).orEmpty().mapNotNull { n -> Topic.entries.find { it.name == n } }.toSet())
+    var topics by mutableStateOf(prefs.getStringSet("topics", null).let { it ?: setOf(Topic.CINEMA.name) }.mapNotNull { n -> Topic.entries.find { it.name == n } }.toSet())
         private set
+
+    /** Only the panel shows the chosen topics. Anywhere else there is room for a single article, and it is about films. */
+    private val subjects get() = if (top == Top.PANELS) topics else setOf(Topic.CINEMA)
 
     private var locale by mutableStateOf(app.resources.locale)
     /** First news language. It follows the language of the app. */
@@ -125,7 +149,8 @@ class Model(app: Application) : AndroidViewModel(app) {
     /** Second news language, always different from [own]. */
     val custom get() = if (chosen != own) chosen else listOf(Lang.RO, Lang.EN).first { it != own }
     var source by mutableStateOf(Source.entries.find { it.name == prefs.getString("source", null) } ?: Source.OWN); private set
-    val editions get() = when (source) { Source.OWN -> listOf(own); Source.CUSTOM -> listOf(custom); Source.BOTH -> listOf(own, custom) }.map { Edition(it, locale) }
+    /** The other tops only talk about cinema, in the language of the app. */
+    val editions get() = when (if (top == Top.PANELS) source else Source.OWN) { Source.OWN -> listOf(own); Source.CUSTOM -> listOf(custom); Source.BOTH -> listOf(own, custom) }.map { Edition(it, locale) }
 
     /** On Xiaomi tablets Cinematic opens on top of the stock Home instead of replacing it. */
     val xiaomi = app.packageManager.queryIntentActivities(home, PackageManager.ResolveInfoFlags.of(0)).any { it.activityInfo.packageName in XIAOMI }
@@ -133,6 +158,11 @@ class Model(app: Application) : AndroidViewModel(app) {
 
     private val tasteFile = File(app.noBackupFilesDir, "taste.json")
     var taste by mutableStateOf(Taste.load(tasteFile)); private set
+
+    /** The series to tell about: one already out and one on its way. */
+    var releases by mutableStateOf<Pair<Release?, Release?>>(null to null); internal set
+    /** Services on this tablet. */
+    private val channels get() = apps.mapNotNull { brandOf(it.pkg)?.channel }.toSet()
 
     /** The weather was requested and there is still nothing to show. */
     var weatherLost by mutableStateOf(false); private set
@@ -144,6 +174,9 @@ class Model(app: Application) : AndroidViewModel(app) {
     private var weatherJob: Job? = null
     private var newsJob: Job? = null
     private var artJob: Job? = null
+    private var releasesJob: Job? = null
+    private var releasesAt = 0L
+    private var releasesDay: LocalDate? = null
     private var appsJob: Job? = null
     private val refused = HashMap<File, Long>()
 
@@ -164,7 +197,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         SaveHours.schedule(app)
         loadApps()
         quietly("cache") {
-            val (n, w) = withContext(Dispatchers.IO) { feed.cached(sections(topics, editions), taste) to sky.cached() }
+            val (n, w) = withContext(Dispatchers.IO) { feed.cached(sections(subjects, editions), taste) to sky.cached() }
             if (news.isEmpty()) show(n)
             if (weather == null) weather = w
         }
@@ -190,6 +223,7 @@ class Model(app: Application) : AndroidViewModel(app) {
             fill(list)
             loaded = true
             loadArt()
+            loadReleases()
         }
     }
 
@@ -204,9 +238,36 @@ class Model(app: Application) : AndroidViewModel(app) {
         if (auto) arrange()
     }
 
-    fun paint(chosen: Scene) {
-        scene = chosen
-        prefs.edit().putString("scene", chosen.name).apply()
+    fun paint(chosen: Scene) { scene = chosen; keep("scene", chosen) }
+    fun light(chosen: Moment?) { fixed = chosen; keep("moment", chosen) }
+    fun dress(chosen: Top) {
+        val before = sections(subjects, editions)
+        top = chosen; keep("top", chosen)
+        if (sections(subjects, editions) != before) changeNews()
+    }
+    fun dress(chosen: Bottom) { bottom = chosen; keep("bottom", chosen) }
+    fun dress(chosen: Shelves) { shelves = chosen; keep("shelves", chosen) }
+    fun welcomed() { welcoming = false; prefs.edit().putBoolean("welcomed", true).apply() }
+
+    private fun keep(key: String, value: Enum<*>?) = prefs.edit().putString(key, value?.name).apply()
+    private inline fun <reified T : Enum<T>> saved(key: String, default: T) = enumValues<T>().find { it.name == prefs.getString(key, null) } ?: default
+
+    /** Copies the picture, since the original can be moved or deleted. */
+    fun hang(picture: Uri) = quietly("photo") {
+        val ctx = getApplication<Application>()
+        // A new name each time, or the old picture would stay on screen.
+        val file = File(ctx.filesDir, "photo-${System.currentTimeMillis()}.jpg")
+        val done = withContext(Dispatchers.IO) {
+            val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, picture)) { d, info, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                d.setTargetSampleSize((minOf(info.size.width / 2560, info.size.height / 1600)).coerceAtLeast(1))
+            }
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        }
+        if (!done) return@quietly
+        photo?.delete()
+        photo = file
+        prefs.edit().putString("photo", file.name).apply()
     }
 
     fun order(byHours: Boolean) {
@@ -288,7 +349,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         if (default && left) leave(false)
         quietly("hours") {
             val (all, daily) = withContext(Dispatchers.IO) {
-                if (usage.allowed()) usage.months() to usage.days(YearMonth.now()) else null to emptyMap()
+                if (usage.allowed()) usage.months() to usage.days() else null to emptyMap()
             }
             months = all; days = daily
             if (auto) arrange()
@@ -299,6 +360,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         }
         if (old(newsAt) && newsJob?.isActive != true) loadNews() else if (learned) rankNews()
         loadArt()
+        loadReleases()
     }
 
     fun leave(yes: Boolean) {
@@ -376,7 +438,7 @@ class Model(app: Application) : AndroidViewModel(app) {
     private fun loadNews(wait: Long = 0, download: Boolean = true) {
         newsJob = quietly("news") {
             delay(wait)
-            val chosen = sections(topics, editions)
+            val chosen = sections(subjects, editions)
             suspend fun ranked() = taste.let { t -> withContext(Dispatchers.IO) { feed.cached(chosen, t) } }
             if (download) try {
                 feed.download(chosen) { if (news.isEmpty()) show(ranked()) }
@@ -405,15 +467,40 @@ class Model(app: Application) : AndroidViewModel(app) {
         news = list
     }
 
+    private fun loadReleases() {
+        val today = LocalDate.now()
+        if (!loaded || top == Top.PANELS || releasesDay == today || releasesJob?.isActive == true) return
+        releasesJob = quietly("releases") {
+            var all = withContext(Dispatchers.IO) { schedule.cached(today) }
+            if (all == null) {
+                if (!old(releasesAt)) return@quietly
+                releasesAt = System.currentTimeMillis()
+                all = withContext(Dispatchers.IO) { schedule.download(today, brands.mapNotNull { it.channel }.toSet(), channels) }
+            }
+            val shown = highlights(all, channels, today)
+            val scenes = shown.toList().mapNotNull { it?.picture }
+            withContext(Dispatchers.IO) {
+                stills.prune(scenes)
+                scenes.filter { !stills.file(it).exists() }.forEach { runCatching { stills.download(it) } }
+            }
+            releases = shown
+            releasesDay = today
+        }
+    }
+
     private fun loadArt() {
         if (artJob?.isActive == true) return
         artJob = quietly("art") {
-            for (scene in row.flatMap { brandOf(it)?.scenes.orEmpty() }) {
+            val home = row.mapNotNull(::brandOf)
+            // The other films apps only need a cover for the drawer.
+            val drawer = apps.mapNotNull { brandOf(it.pkg) } - home.toSet()
+            val scenes = home.flatMap { b -> b.scenes.map { it to b } } + drawer.flatMap { b -> (if (b.wall) b.scenes else b.scenes.take(1)).map { it to b } }
+            for ((scene, width) in scenes.map { (s, b) -> s to if (b.wall) 240 else 1000 }) {
                 val f = art.file(scene)
                 if (ready[f] == true) continue
                 if (!f.exists()) {
                     if (System.currentTimeMillis() - (refused[f] ?: 0L) < HALF_HOUR) continue
-                    val got = withContext(Dispatchers.IO) { runCatching { art.download(scene) } }
+                    val got = withContext(Dispatchers.IO) { runCatching { art.download(scene, width) } }
                     // Offline is worth retrying soon. A refusal from the server is not.
                     if (got.getOrNull() == false || got.exceptionOrNull() is HttpError) refused[f] = System.currentTimeMillis()
                 }
