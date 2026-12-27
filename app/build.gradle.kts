@@ -1,0 +1,63 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "cinematic.launcher"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+    defaultConfig {
+        applicationId = "cinematic.launcher"
+        minSdk = 33
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // The debug key is enough to install the APK by hand. Publishing the app takes a key of its own.
+            signingConfig = signingConfigs.getByName("debug")
+            vcsInfo.include = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true }
+    // The font and icon licenses have to travel with every copy of the app.
+    sourceSets["main"].assets.srcDir(rootDir.resolve("licenses"))
+    androidResources {
+        // Same as Lang.APP in data/News.kt. Android also lists them in the app's language settings.
+        localeFilters += listOf("en", "it", "ro", "fr", "es")
+        generateLocaleConfig = true
+    }
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all { t ->
+            // Robolectric downloads its libraries to user.home/.m2. This keeps them in Gradle's folder.
+            t.systemProperty("user.home", gradle.gradleUserHomeDir.path)
+            t.systemProperty("robolectric.graphicsMode", "NATIVE")
+            t.setForkEvery(1); t.maxParallelForks = 2
+            t.maxHeapSize = "3g"
+            t.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+        }
+    }
+}
+
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.09.00"))
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.11.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}

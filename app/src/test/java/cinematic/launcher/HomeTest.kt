@@ -1,0 +1,431 @@
+package cinematic.launcher
+
+import android.app.Application
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
+import cinematic.launcher.data.News
+import cinematic.launcher.data.Topic
+import cinematic.launcher.ui.Actions
+import cinematic.launcher.ui.Home
+import cinematic.launcher.ui.Scene
+import cinematic.launcher.ui.versus
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.abs
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+private const val MIN = 60_000L
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "en-rUS-w1280dp-h800dp-land-xhdpi")
+class HomeTest {
+    init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
+
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private lateinit var model: Model
+    private val opened = ArrayList<String>()
+    private val month = YearMonth.now()
+    private var presses by mutableIntStateOf(0)
+    private var arrivals by mutableIntStateOf(0)
+    private var fromLock = true
+
+    private fun app(label: String, pkg: String, argb: Long) = AppEntry(
+        pkg, ComponentName(pkg, "$pkg.Main"), label,
+        Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).apply { eraseColor(argb.toInt()) }.asImageBitmap(), Color(argb),
+    )
+
+    @Before fun start() {
+        model = Model(ApplicationProvider.getApplicationContext<Application>())
+        repeat(200) { if (!model.loaded) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() } }
+        check(model.loaded) { "the app list did not load" }
+        model.apps = listOf(
+            app("Calculator", "calc", 0xFFFF8A3D),
+            app("Disney+", "com.disney.disneyplus", 0xFF0A3F56), app("HBO Max", "com.wbd.stream", 0xFF4A14A8),
+            app("Netflix", "com.netflix.mediaclient", 0xFF101010), app("Prime Video", "com.amazon.avod.thirdpartyclient", 0xFF0F5FC2),
+            app("Plex", "com.plexapp.android", 0xFF1E5BD8), app("YouTube", "com.google.android.youtube", 0xFFF4F4F6),
+        )
+        model.row += listOf(NETFLIX, PRIME, DISNEY, HBO)
+        model.months = mapOf(
+            month to mapOf(NETFLIX to 327 * MIN + 40_000, PRIME to 182 * MIN + 40_000, DISNEY to 32 * MIN, HBO to 40_000L, "calc" to 900 * MIN),
+            month.minusMonths(1) to mapOf(NETFLIX to 200 * MIN, HBO to 156 * MIN, "calc" to 5 * MIN),
+        )
+        model.days = mapOf(1 to mapOf(NETFLIX to 327 * MIN, PRIME to 182 * MIN), LocalDate.now().dayOfMonth to mapOf(DISNEY to 32 * MIN))
+        val none = {}
+        val act = Actions({ a, _ -> opened += a.pkg; true }, {}, none, none, none, none, none, none, {}, none)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            BoxWithConstraints {
+                CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / 1920f)) { Home(model, false, arrivals, fromLock, presses, act) }
+            }
+        }
+        ui.mainClock.advanceTimeBy(4_500)
+    }
+
+    private fun settle(ms: Long = 2_000) { ui.waitForIdle(); ui.mainClock.advanceTimeBy(ms); ui.waitForIdle() }
+    private fun px(u: Float) = u * 2560 / 1920
+    /** Robolectric does not draw on its own: without this, errors in the draw phase go unnoticed. */
+    private fun draw() {
+        val v = ui.activity.window.decorView
+        var result = -1
+        // PixelCopy goes through hardware rendering, which the shader backgrounds require.
+        ui.runOnUiThread {
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            PixelCopy.request(ui.activity.window, b, { result = it }, Handler(Looper.getMainLooper()))
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(PixelCopy.SUCCESS, result)
+    }
+    private fun left(card: String) = ui.onNodeWithContentDescription(card).fetchSemanticsNode().positionInRoot.x * 1920 / 2560
+    private fun right(card: String) = ui.onNodeWithContentDescription(card).fetchSemanticsNode().layoutInfo.coordinates
+        .let { it.localToRoot(Offset(it.size.width.toFloat(), 0f)).x } * 1920 / 2560
+
+    @Test fun chartShowsOnlyRowAppsWatchedAtLeastOneMinute() {
+        ui.onNodeWithText("3 h 2 min").assertIsDisplayed()
+        ui.onNodeWithText("40 s").assertDoesNotExist()
+        ui.onNodeWithText("0 min").assertDoesNotExist()
+        ui.onNodeWithText("15 h 0 min").assertDoesNotExist()
+        ui.onNodeWithContentDescription("9 h 1 min", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("3 h 5 min more", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun tapOnTheTotalOpensTheHistoryAndAColumnShowsItsMonth() {
+        val before = month.minusMonths(1)
+        ui.onNodeWithText("3 h 5 min more", substring = true).performClick(); settle(3_000)
+        ui.onNodeWithText("History").assertIsDisplayed()
+        ui.onNodeWithContentDescription("${before.year}, 5 h 56 min", substring = true).performClick(); settle()
+        ui.onNodeWithText("2 h 36 min").assertIsDisplayed()
+        ui.onNodeWithText("No hours the month before, so nothing to compare").assertIsDisplayed()
+        ui.onRoot().performTouchInput { down(Offset(px(960f), px(1000f))); repeat(12) { moveBy(Offset(0f, -px(45f)), 16) }; up() }; settle()
+        ui.onNodeWithText("Search apps").assertDoesNotExist()
+        ui.onNodeWithText("Close").performClick(); settle()
+        ui.onNodeWithText("History").assertDoesNotExist()
+    }
+
+    @Test fun automaticOrderFollowsTheHoursAndManualComesBack() {
+        val mine = listOf(HBO, DISNEY, PRIME, NETFLIX)
+        model.row.clear(); model.row += mine; model.saveRow()
+        model.months = emptyMap(); model.order(byHours = true); settle()
+        assertEquals("without hours the saved order stays", mine, model.row.toList())
+
+        model.months = mapOf(month to mapOf(DISNEY to 90 * MIN, NETFLIX to 30 * MIN, PRIME to 40_000L), month.minusMonths(1) to mapOf(PRIME to 500 * MIN))
+        model.arrange(); settle()
+        assertEquals(listOf(DISNEY, NETFLIX, PRIME, HBO), model.row.toList())
+        assertRowAligned()
+
+        // With automatic order a long press only serves to remove apps: dragging moves nothing.
+        ui.onNodeWithContentDescription("Netflix").performTouchInput { down(center) }; settle(700)
+        ui.onNodeWithContentDescription("Netflix").performTouchInput { repeat(20) { moveBy(Offset(px(30f), 0f), 16) }; up() }; settle()
+        assertEquals(listOf(DISNEY, NETFLIX, PRIME, HBO), model.row.toList())
+        assertRowAligned()
+
+        model.toggleRow(DISNEY); model.toggleRow(DISNEY)
+        assertEquals("added back, it goes where the hours say", listOf(DISNEY, NETFLIX, PRIME, HBO), model.row.toList())
+        model.order(byHours = false); settle()
+        assertEquals(listOf(HBO, PRIME, NETFLIX, DISNEY), model.row.toList())
+        assertRowAligned()
+    }
+
+    @Test fun afterAnAutomaticReorderTheMostWatchedIsInFront() {
+        model.saveRow(); model.order(byHours = true); settle()
+        ui.onNodeWithContentDescription("Netflix").performTouchInput { swipeLeft() }; settle()
+        assertTrue(left("Netflix") < 0)
+        model.months = mapOf(month to mapOf(HBO to 900 * MIN)); model.arrange(); settle(3_000)
+        assertEquals(HBO, model.row.first()); assertEquals(200f, left("HBO Max"), 1f); assertRowAligned()
+    }
+
+    @Test fun everyBackgroundIsDrawnAndTheChoiceIsKept() {
+        for (s in Scene.entries) {
+            ui.onNodeWithContentDescription("Settings").performClick(); settle(); draw()
+            ui.onNodeWithText(ui.activity.getString(s.label)).performClick(); settle(); draw()
+            assertEquals(s, Model(ApplicationProvider.getApplicationContext<Application>()).scene)
+            presses++; settle(); draw()
+        }
+    }
+
+    @Test fun theFirstMonthHasNoHistoryToOpen() {
+        model.months = mapOf(month to mapOf(NETFLIX to MIN)); model.days = mapOf(1 to mapOf(NETFLIX to MIN)); settle(); draw()
+        ui.onNodeWithText("See the history").assertDoesNotExist()
+        ui.onNodeWithContentDescription("1 min").performTouchInput { click() }; settle()
+        ui.onNodeWithText("History").assertDoesNotExist()
+        model.months = emptyMap(); model.days = emptyMap(); settle(); draw()
+        ui.onNodeWithText("No films yet", substring = true).assertIsDisplayed()
+        ui.onNodeWithContentDescription("No days with films").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "it-rIT") fun italianComparisonsAgreeWithTheMonth() {
+        val res = ui.activity.resources
+        assertEquals("3 h 5 min in più rispetto a novembre", res.versus(541 * MIN, 356 * MIN, YearMonth.of(2026, 11)))
+        assertEquals("20 min in meno rispetto ad agosto", res.versus(10 * MIN, 30 * MIN, YearMonth.of(2026, 8)))
+        assertEquals("Come a novembre", res.versus(30 * MIN, 30 * MIN + 900, YearMonth.of(2026, 11)))
+    }
+
+    @Test fun swipeMovesFocusAndHomeReturnsToTheFirst() {
+        ui.onRoot().performTouchInput {
+            down(Offset(px(1100f), px(650f))); repeat(10) { moveBy(Offset(-px(30f), 0f), 16) }; up()
+        }
+        settle()
+        assertEquals(200f, left("Prime Video"), 1f)
+        assertEquals("Netflix still shows from under the rail", 176f, right("Netflix"), 1f)
+        draw()
+        presses++; settle()
+        assertEquals(200f, left("Netflix"), 1f)
+    }
+
+    @Test fun tapOnThePassedCardBringsItBackWithoutOpeningIt() {
+        ui.onRoot().performTouchInput {
+            down(Offset(px(1100f), px(650f))); repeat(10) { moveBy(Offset(-px(30f), 0f), 16) }; up()
+        }
+        settle()
+        ui.onRoot().performTouchInput { click(Offset(px(155f), px(650f))) }; settle()
+        assertEquals(200f, left("Netflix"), 1f)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test fun longPressAndDragReordersAndMinusRemoves() {
+        ui.onRoot().performTouchInput { down(Offset(px(400f), px(650f))) }
+        settle(700)
+        ui.onRoot().performTouchInput { repeat(20) { moveBy(Offset(px(27f), 0f), 16) } }
+        settle(400)
+        ui.onRoot().performTouchInput { up() }
+        settle()
+        assertEquals(listOf(PRIME, NETFLIX, DISNEY, HBO), model.row.toList())
+        assertTrue(opened.isEmpty())
+        ui.onNodeWithText("Done").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Prime Video").performTouchInput { click(Offset(2f, 2f)) }; settle()
+        assertEquals(listOf(NETFLIX, DISNEY, HBO), model.row.toList())
+        ui.onNodeWithText("Done").performClick(); settle()
+        ui.onNodeWithText("Done").assertDoesNotExist()
+    }
+
+    @Test fun longPressWithoutMovingLeavesTheCardInPlace() {
+        ui.onRoot().performTouchInput { down(Offset(px(400f), px(650f))) }
+        settle(700)
+        ui.onRoot().performTouchInput { up() }; settle()
+        ui.onNodeWithText("Done").assertIsDisplayed()
+        assertRowAligned()
+    }
+
+    @Test fun cardDroppedNearTheEdgeSettlesInItsSlot() {
+        ui.onRoot().performTouchInput { down(Offset(px(400f), px(650f))) }
+        settle(700)
+        ui.onRoot().performTouchInput { repeat(50) { moveBy(Offset(px(28f), 0f), 16) } }
+        settle(400)
+        ui.onRoot().performTouchInput { up() }; settle(3_000)
+        assertRowAligned()
+    }
+
+    private fun assertRowAligned() {
+        val x = model.row.map { left(model.app(it)!!.label) }
+        val f = x.indexOfFirst { abs(it - 200) < 1 }
+        assertTrue("no card in front: $x", f >= 0)
+        x.forEachIndexed { i, at -> assertEquals("$x", if (i <= f) 200f - 444 * (f - i) else 704f + 444 * (i - f - 1), at, 1f) }
+    }
+
+    private fun openDrawer() { ui.onNodeWithContentDescription("All apps").performClick(); settle() }
+    private fun comeBack() { fromLock = false; arrivals++; settle() }
+
+    @Test fun comingBackFromAnAppShowsTheHomeNotTheDrawer() {
+        openDrawer()
+        ui.onNodeWithText("Plex").performClick(); settle(300)
+        comeBack()
+        ui.onNodeWithText("Calculator").assertDoesNotExist()
+    }
+
+    @Test fun anOldLaunchDoesNotInterruptANewOne() {
+        ui.onNodeWithContentDescription("Prime Video").performClick(); settle(700)
+        comeBack()
+        ui.onNodeWithContentDescription("Disney+").performClick(); settle(600)
+        assertEquals(listOf(PRIME, DISNEY), opened)
+        ui.onNodeWithContentDescription("Netflix").performClick(); settle(600)
+        assertEquals(listOf(PRIME, DISNEY), opened)
+    }
+
+    @Test fun aSlowPullNeverLeavesTheDrawerHalfOpen() {
+        openDrawer()
+        val top = ui.onNodeWithText("Search apps").fetchSemanticsNode().positionInRoot.y
+        ui.onRoot().performTouchInput { down(Offset(px(900f), px(700f))); repeat(10) { moveBy(Offset(0f, px(9f)), 60) }; up() }
+        settle()
+        assertEquals(top, ui.onNodeWithText("Search apps").fetchSemanticsNode().positionInRoot.y, 1f)
+    }
+
+    @Test fun backClosesTheAppMenuBeforeTheDrawer() {
+        openDrawer()
+        ui.onNodeWithText("Plex").performTouchInput { longClick() }; settle()
+        ui.onNodeWithText("App info").assertIsDisplayed()
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; settle()
+        ui.onNodeWithText("App info").assertDoesNotExist()
+        ui.onNodeWithText("Calculator").assertIsDisplayed()
+    }
+
+    @Test fun theIndexLetsGoWhenTheAppListChanges() {
+        openDrawer()
+        ui.onRoot().performTouchInput { down(Offset(px(1836f), px(700f))) }; settle(300)
+        model.apps = model.apps.drop(1); settle(300)
+        ui.onRoot().performTouchInput { up() }; settle()
+        ('A'..'Z').forEach { l -> ui.onAllNodesWithText("$l").assertCountEquals(1) }
+    }
+
+    @Test fun disabledAppsLeaveNoGapInTheRow() {
+        model.fill(model.apps.filter { it.pkg != PRIME }); settle()
+        assertEquals(listOf(NETFLIX, DISNEY, HBO), model.row.toList())
+        assertRowAligned()
+        model.fill(emptyList()); settle(); draw()
+        ui.onNodeWithText("Add app").assertIsDisplayed()
+    }
+
+    @Test fun randomTouchesNeverBreakTheHome() {
+        val all = model.apps
+        for (seed in 1..SEEDS) {
+            val r = Random(seed)
+            fun at() = Offset(r.nextFloat() * 2559, r.nextFloat() * 1599)
+            val log = ArrayList<String>()
+            try {
+                repeat(40) {
+                    val kind = r.nextInt(14); log += "$kind"
+                    when (kind) {
+                        0, 1, 2 -> ui.onRoot().performTouchInput { click(at()) }
+                        3, 4 -> ui.onRoot().performTouchInput { swipe(at(), at(), 40L + r.nextInt(400)) }
+                        5 -> {
+                            val dx = px(r.nextInt(-60, 60).toFloat())
+                            ui.onRoot().performTouchInput { down(Offset(r.nextFloat() * 2559, px(650f))) }; settle(600)
+                            ui.onRoot().performTouchInput { repeat(20) { moveBy(Offset(dx, 0f), 16) } }; settle(r.nextLong(600))
+                            ui.onRoot().performTouchInput { if (r.nextInt(4) == 0) cancel() else up() }; settle(4_000)
+                            val covered = listOf("Search apps", "History").any { ui.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+                            if (!covered && model.row.isNotEmpty()) assertRowAligned()
+                        }
+                        6 -> presses++
+                        7 -> comeBack()
+                        8 -> ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+                        9 -> model.fill(all.filter { r.nextInt(5) > 0 })
+                        10 -> {
+                            model.days = List(31) { d -> d + 1 to model.row.associateWith { r.nextLong(200) * MIN } }.filter { r.nextBoolean() }.toMap()
+                            model.months = if (r.nextBoolean()) null else mapOf(month to model.row.associateWith { r.nextLong(400) * MIN })
+                        }
+                        13 -> model.paint(Scene.entries.random(r))
+                        12 -> { model.saveRow(); model.order(byHours = r.nextBoolean()) }
+                        11 -> ui.onRoot().performTouchInput { swipe(Offset(px(960f), px(1000f)), Offset(px(960f), px(300f)), 200) }
+                    }
+                    settle(16L + r.nextInt(500))
+                    if (it % 8 == 0) draw()
+                }
+                model.fill(all); presses++; settle(4_000); draw()
+                ui.onNodeWithText("Search apps").assertDoesNotExist()
+                ui.onNodeWithText("History").assertDoesNotExist()
+                ui.onNodeWithText("Done").assertDoesNotExist()
+                if (model.row.isNotEmpty()) assertRowAligned()
+                model.row.clear(); model.row += listOf(NETFLIX, PRIME, DISNEY, HBO); settle()
+            } catch (t: Throwable) { throw AssertionError("seed $seed, actions $log", t) }
+        }
+    }
+
+    @Test fun anAppTurnedBackOnReturnsToItsPlace() {
+        val all = model.apps
+        model.saveRow()
+        model.fill(all.filter { it.pkg != PRIME }); model.fill(all)
+        assertEquals(listOf(NETFLIX, PRIME, DISNEY, HBO), model.row.toList())
+
+        // Editing the row while the app is disabled must not make the row forget it.
+        model.fill(all.filter { it.pkg != PRIME }); model.toggleRow(HBO); model.fill(all)
+        assertEquals(setOf(NETFLIX, PRIME, DISNEY), model.row.toSet())
+    }
+
+    @Test fun pullingTheDrawerAllTheWayDownForgetsThePicking() {
+        model.row.clear(); settle()
+        ui.onNodeWithText("Add app").performClick(); settle()
+        ui.onNodeWithText("Which app shall we put on Home?").assertIsDisplayed()
+        ui.onRoot().performTouchInput { down(Offset(px(960f), px(110f))); repeat(20) { moveBy(Offset(0f, px(70f)), 16) }; up() }; settle()
+        ui.onNodeWithText("Search apps").assertDoesNotExist()
+        openDrawer()
+        ui.onNodeWithText("Which app shall we put on Home?").assertDoesNotExist()
+    }
+
+    @Test fun theKeyboardGoKeyNeedsASearch() {
+        openDrawer()
+        ui.onNode(hasSetTextAction()).performClick(); settle(300)
+        ui.onNode(hasSetTextAction()).performImeAction(); settle()
+        assertEquals(emptyList<String>(), opened)
+        ui.onNode(hasSetTextAction()).performTextInput("ple"); settle(300)
+        ui.onNode(hasSetTextAction()).performImeAction(); settle()
+        assertEquals(listOf("com.plexapp.android"), opened)
+    }
+
+    @Test fun openingANewsTeachesAndTheProfileCanBeCleared() {
+        model.news = listOf(News("Ferrari on track", "Source", "https://example.com/1", Instant.now(), File("none"), Topic.SPORTS)); settle()
+        ui.onNodeWithText("Ferrari on track").performClick(); settle()
+        assertEquals(1.0, model.taste.topics["SPORTS"]!!, .001)
+        ui.onNodeWithContentDescription("Settings").performClick(); settle()
+        ui.onNodeWithText("Reset").performClick(); settle()
+        assertEquals("the first tap asks to confirm", 1.0, model.taste.opened, .001)
+        ui.onNodeWithText("Sure?").performClick(); settle()
+        assertEquals(0.0, model.taste.opened, .0)
+        ui.onNodeWithText("Sure?").assertDoesNotExist()
+    }
+
+    @Test fun fewerNewsWhileOnTheLastPageDoNotCrash() {
+        fun news(n: Int) = List(n) { News("Title $it", "Source", "https://example.com/$it", Instant.now(), File("none-$it")) }
+        model.news = news(15); settle()
+        repeat(2) { ui.onRoot().performTouchInput { swipe(Offset(px(1300f), px(300f)), Offset(px(700f), px(300f)), 120) }; settle() }
+        ui.onNodeWithText("Title 6").assertIsDisplayed()
+        model.news = news(2); settle(); draw()
+        ui.onNodeWithText("Title 0").assertIsDisplayed()
+        model.news = emptyList(); settle(); draw()
+    }
+
+    @Test fun swipeUpOpensTheDrawerAndHomeClosesIt() {
+        ui.onRoot().performTouchInput { down(Offset(px(960f), px(1000f))); repeat(12) { moveBy(Offset(0f, -px(45f)), 16) }; up() }
+        settle()
+        ui.onNodeWithText("Calculator").assertIsDisplayed()
+        ui.onNodeWithText("Plex").performClick(); settle()
+        assertEquals(listOf("com.plexapp.android"), opened)
+        presses++; settle()
+        ui.onNodeWithText("Calculator").assertDoesNotExist()
+    }
+
+    private companion object {
+        const val SEEDS = 6
+        const val NETFLIX = "com.netflix.mediaclient"; const val PRIME = "com.amazon.avod.thirdpartyclient"
+        const val DISNEY = "com.disney.disneyplus"; const val HBO = "com.wbd.stream"
+    }
+}

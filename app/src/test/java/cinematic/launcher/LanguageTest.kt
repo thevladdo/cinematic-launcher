@@ -1,0 +1,132 @@
+package cinematic.launcher
+
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
+import cinematic.launcher.data.Day
+import cinematic.launcher.data.News
+import cinematic.launcher.data.Source
+import cinematic.launcher.data.Weather
+import cinematic.launcher.ui.Actions
+import cinematic.launcher.ui.Home
+import cinematic.launcher.ui.versus
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** No text on the Home may be cut off, in any language and at the largest text size. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class LanguageTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private val cut = LinkedHashSet<String>()
+    private var presses by mutableIntStateOf(0)
+    private var shown by mutableStateOf<Model?>(null)
+
+    private fun settle(ms: Long = 2_500) { ui.waitForIdle(); ui.mainClock.advanceTimeBy(ms); ui.waitForIdle() }
+    private fun s(id: Int) = ui.activity.getString(id)
+
+    private fun look(where: String) {
+        settle()
+        val texts = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(texts.size > 10)
+        for (n in texts) {
+            val out = ArrayList<TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action!!(out)
+            out.filter { t -> (0 until t.lineCount).any(t::isLineEllipsized) || t.size.height < t.multiParagraph.height - 1 }.forEach { cut += "$where: ${it.layoutInput.text}" }
+        }
+    }
+
+    private fun check() {
+        val model = Model(ApplicationProvider.getApplicationContext())
+        repeat(200) { if (!model.loaded) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() } }
+        val icon = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).asImageBitmap()
+        model.apps = listOf("Calc" to "calc", "Netflix" to "com.netflix.mediaclient", "Plex" to "com.plexapp.android").map { (n, p) -> AppEntry(p, ComponentName(p, "$p.Main"), n, icon, Color.Red) }
+        model.row += listOf("com.netflix.mediaclient", "com.plexapp.android")
+        val none = {}
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            BoxWithConstraints {
+                CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / 1920f, MAX_TEXT)) {
+                    Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, {}, none))
+                }
+            }
+        }
+        settle(4_500)
+        look("first start")
+        val month = YearMonth.now()
+        model.months = emptyMap(); model.weather = Weather("", -10, 2, true, List(4) { Day(LocalDate.now().plusDays(it + 1L), 61, 15, -10) })
+        look("empty month")
+        val long = List(3) { "a very long title ".repeat(12) + it }
+        model.news = long.map { News(it, "Source", "https://example.com/$it", Instant.now(), File("none")) }
+        look("news")
+        assertTrue("the check misses texts that are cut off", long.all { "news: $it" in cut })
+        cut -= long.map { "news: $it" }.toSet(); model.news = emptyList()
+        model.months = mapOf(month to mapOf("com.plexapp.android" to 5_999 * 60_000L), month.minusMonths(1) to mapOf("com.plexapp.android" to 60_000L))
+        look("home")
+        ui.onNodeWithText(ui.activity.resources.versus(5_999 * 60_000L, 60_000L, month.minusMonths(1))).performClick(); look("history")
+        presses++; settle()
+        ui.onNodeWithContentDescription(s(R.string.settings)).performClick(); look("settings")
+        model.newsFrom(Source.BOTH); settle()
+        ui.onNodeWithText(model.custom.label(ui.activity.resources.locale)).performClick(); look("languages")
+        assertTrue(ui.onAllNodesWithText(model.custom.label(ui.activity.resources.locale)).fetchSemanticsNodes().size == 2)
+        val panel = ui.onNodeWithText(s(R.string.taste)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the settings go past the screen", panel.bottom < 1200 * ui.activity.resources.displayMetrics.widthPixels / 1920f)
+        val home = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
+        val stock = ComponentName("com.miui.home", "com.miui.home.launcher.Launcher")
+        shadowOf(ui.activity.packageManager).run { addActivityIfNotPresent(stock); addIntentFilterForActivity(stock, home) }
+        shown = Model(ApplicationProvider.getApplicationContext()).also { it.order(byHours = true) }
+        look("settings on Xiaomi, automatic order")
+        ui.onNodeWithText(s(R.string.setting_gestures)).assertIsDisplayed()
+        shown!!.asking = true; look("which Home")
+        shown!!.asking = false; shown = null
+        presses++; settle()
+        ui.onNodeWithContentDescription("Netflix").performTouchInput { longClick() }; look("edit")
+        ui.onAllNodesWithText(s(R.string.add_app)).onLast().performClick(); look("app picker")
+        presses++; settle()
+        ui.onNodeWithContentDescription(s(R.string.all_apps)).performClick(); settle()
+        ui.onNodeWithText("Calc").performTouchInput { longClick() }; look("drawer")
+        assertEquals("texts cut off", emptyList<String>(), cut.toList())
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w1280dp-h800dp-land-xhdpi") fun english() = check()
+    @Test @Config(qualifiers = "it-rIT-w1280dp-h800dp-land-xhdpi") fun italian() = check()
+    @Test @Config(qualifiers = "ro-rRO-w1280dp-h800dp-land-xhdpi") fun romanian() = check()
+    @Test @Config(qualifiers = "fr-rFR-w1280dp-h800dp-land-xhdpi") fun french() = check()
+    @Test @Config(qualifiers = "es-rES-w1280dp-h800dp-land-xhdpi") fun spanish() = check()
+}
