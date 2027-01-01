@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,7 +47,7 @@ fun WeatherPanel(
                 Sky(2, true, 110.dp) { 1f }
                 T(
                     stringResource(if (!located) R.string.weather_where else if (lost) R.string.weather_lost else R.string.weather_wait),
-                    22.sp, color = Soft, lines = 2, lineHeight = 30.sp,
+                    22.sp, color = Soft, lines = 3, lineHeight = 30.sp,
                 )
             }
             return@Box
@@ -59,14 +61,16 @@ fun WeatherPanel(
         T(stringResource(describe(w.code)), 22.sp, Modifier.offset(34.dp, 180.dp))
         Box(Modifier.offset(34.dp, 222.dp).size(356.dp, 1.5.dp).background(Ink.copy(alpha = .16f)))
         val locale = LocalResources.current.locale
-        Row(Modifier.offset(34.dp, 236.dp).width(356.dp), Arrangement.SpaceBetween) {
+        Tight(1.2f) { Row(Modifier.offset(34.dp, 236.dp).width(356.dp), Arrangement.SpaceBetween) {
             w.days.forEachIndexed { i, d ->
                 Column(Modifier.enter(e, 1.3f + i * .06f, .5f, dy = 16.dp), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
-                    T(d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).trimEnd('.').replaceFirstChar(Char::uppercase), 19.sp, color = Soft); Sky(d.code, true, 38.dp) { 1f }
+                    T(d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).trimEnd('.').replaceFirstChar(Char::uppercase), 19.sp, color = Soft)
+                    val sky = stringResource(describe(d.code))
+                    Box(Modifier.semantics { contentDescription = sky }) { Sky(d.code, true, 38.dp) { 1f } }
                     Row { T("${d.max}°", 20.sp, weight = FontWeight.Medium); T(" ${d.min}°", 20.sp, color = Dim) }
                 }
             }
-        }
+        } }
     }
 
 @Composable

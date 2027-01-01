@@ -34,8 +34,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -77,7 +79,8 @@ import kotlinx.coroutines.currentCoroutineContext
 
 enum class Look(val label: Int, val why: Int) {
     TOP(R.string.look_top, R.string.look_top_why), BOTTOM(R.string.look_bottom, R.string.look_bottom_why),
-    BACKGROUND(R.string.background, R.string.background_why), DRAWER(R.string.look_drawer, R.string.look_drawer_why)
+    BACKGROUND(R.string.background, R.string.background_why), DRAWER(R.string.look_drawer, R.string.look_drawer_why),
+    ACCESS(R.string.look_access, R.string.look_access_why)
 }
 
 val CARD = Color(0xFF1B1E33)
@@ -85,9 +88,10 @@ val CARD = Color(0xFF1B1E33)
 @Composable
 fun Chooser(look: Look, m: Model, now: LocalDateTime, accent: Color?, act: Actions, scene: Scene?, show: (Scene?) -> Unit) {
     if (look == Look.BACKGROUND) return Library(m, now, accent, act, scene, show)
+    if (look == Look.ACCESS) return Accessibility(m, now, accent, act)
     Row(Modifier.fillMaxSize(), Arrangement.spacedBy(48.dp)) {
         MiniHome(m, now, m.fixed ?: Moment.at(now.hour), accent, act, Modifier.width(1040.dp), drawer = look == Look.DRAWER)
-        Column(Modifier.weight(1f).height(650.dp), Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
             when (look) {
                 Look.TOP -> Top.entries.forEach { Option(it.label, it.why, m.top == it) { m.dress(it) } }
                 Look.BOTTOM -> Bottom.entries.forEach { Option(it.label, it.why, m.bottom == it) { m.dress(it) } }
@@ -107,7 +111,7 @@ private fun Option(title: Int, detail: Int, on: Boolean, pick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
             T(stringResource(title), 27.sp, weight = FontWeight.Medium)
-            T(stringResource(detail), 20.sp, color = if (on) Soft else Dim, lines = 3, lineHeight = 26.sp)
+            T(stringResource(detail), 20.sp, color = if (on) Soft else Dim, lines = 5, lineHeight = 26.sp)
         }
         Box(Modifier.size(28.dp).border(2.dp, if (on) Ink else Dim, CircleShape).padding(7.dp).background(dot, CircleShape))
     }
@@ -164,7 +168,7 @@ private fun Library(m: Model, now: LocalDateTime, accent: Color?, act: Actions, 
     AnimatedContent(
         scene, Modifier.fillMaxSize(),
         {
-            if (targetState != null) (fadeIn(tween(420, 90)) + scaleIn(tween(620, 60, ExpoOut), .92f)) togetherWith (fadeOut(tween(200)) + scaleOut(tween(300), 1.04f))
+            if (Ease.fades) FADE else if (targetState != null) (fadeIn(tween(420, 90)) + scaleIn(tween(620, 60, ExpoOut), .92f)) togetherWith (fadeOut(tween(200)) + scaleOut(tween(300), 1.04f))
             else (fadeIn(tween(420, 90)) + scaleIn(tween(620, 60, ExpoOut), 1.05f)) togetherWith (fadeOut(tween(200)) + scaleOut(tween(300), .95f))
         }, label = "library",
     ) { opened ->
@@ -198,7 +202,7 @@ private fun Tile(s: Scene, m: Model, light: Moment, accent: Color?, askPhoto: ()
     BoxWithConstraints(modifier.press(depth = .97f, onClick = pick).semantics(mergeDescendants = true) { selected = on }.clip(shape).background(CARD), Alignment.Center) {
         if (blank) Glyph(Icons.PLUS, 72.dp, color = Soft)
         else {
-            Box(Modifier.requiredSize(1920.dp, 1200.dp).scale(maxOf(maxWidth / 1920.dp, maxHeight / 1200.dp))) { Backdrop(s, m.photo, light, accent, false, still, { 0f }, { 0f }) }
+            Box(Modifier.requiredSize(1920.dp, 1200.dp).scale(maxOf(maxWidth / 1920.dp, maxHeight / 1200.dp))) { Backdrop(s, m.photo, light, accent, false, still, { 0f }, { 0f }, plain = true) }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.5f to Color.Transparent, 1f to Color(0xB3080B1A))))
         }
         if (s == Scene.PHOTO && !blank) Row(
@@ -219,7 +223,7 @@ private fun InUse(modifier: Modifier) = Row(modifier, Arrangement.spacedBy(10.dp
 private fun Daylight(s: Scene, m: Model, now: LocalDateTime, accent: Color?, act: Actions, done: () -> Unit) {
     var chosen by remember { mutableStateOf(m.fixed) }
     var at by remember { mutableFloatStateOf(now.hour.toFloat()) }
-    var playing by remember { mutableStateOf(s != Scene.PHOTO) }
+    var playing by remember { mutableStateOf(s != Scene.PHOTO && !Ease.still) }
     LaunchedEffect(playing, chosen) {
         if (!playing || chosen != null || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
         var before = withFrameNanos { it }
@@ -247,7 +251,7 @@ private fun Daylight(s: Scene, m: Model, now: LocalDateTime, accent: Color?, act
             chosen != null, Modifier.fillMaxWidth(),
             {
                 val way = if (targetState) 1 else -1
-                (fadeIn(tween(320, 90)) + slideInHorizontally(tween(520, easing = ExpoOut)) { it / 5 * way }) togetherWith
+                if (Ease.fades) FADE else (fadeIn(tween(320, 90)) + slideInHorizontally(tween(520, easing = ExpoOut)) { it / 5 * way }) togetherWith
                     (fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { -it / 5 * way })
             }, label = "light",
         ) { fixed ->
@@ -286,7 +290,7 @@ private fun Daylight(s: Scene, m: Model, now: LocalDateTime, accent: Color?, act
     Row(Modifier.fillMaxSize(), Arrangement.spacedBy(48.dp)) {
         MiniHome(m, if (s == Scene.PHOTO || chosen != null) now else now.withHour(hour).withMinute(0), light, accent, act, Modifier.width(1040.dp), live = true, scene = s)
         Column(Modifier.weight(1f).height(650.dp), Arrangement.spacedBy(20.dp)) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) { About() }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) { About() }
             if (m.scene == s && (s == Scene.PHOTO || m.fixed == chosen)) InUse(Modifier.padding(vertical = 14.dp))
             else Pill(stringResource(R.string.background_use), solid = true) { m.paint(s); if (s != Scene.PHOTO) m.light(chosen); done() }
         }

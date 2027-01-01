@@ -77,7 +77,7 @@ fun Battery(c: Charge, modifier: Modifier) {
             },
             Alignment.Center,
         ) {
-            T("${c.percent}", 17.sp, weight = FontWeight.SemiBold)
+            Tight(1.12f) { T("${c.percent}", 17.sp, weight = FontWeight.SemiBold) }
             if (c.plugged) Glyph(Icons.BOLT, 14.dp, Modifier.align(Alignment.BottomCenter).offset(y = 5.dp), fill = true, width = .6f)
         }
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -42,6 +43,7 @@ import androidx.test.core.app.ApplicationProvider
 import cinematic.launcher.data.Lang
 import cinematic.launcher.data.News
 import cinematic.launcher.data.Topic
+import cinematic.launcher.data.Update
 import cinematic.launcher.ui.Actions
 import cinematic.launcher.ui.Bottom
 import cinematic.launcher.ui.Home
@@ -107,7 +109,7 @@ class HomeTest {
         )
         model.days = mapOf(month.atDay(1) to mapOf(NETFLIX to 327 * MIN, PRIME to 182 * MIN), LocalDate.now() to mapOf(DISNEY to 32 * MIN))
         val none = {}
-        val act = Actions({ a, _ -> opened += a.pkg; true }, {}, none, none, none, none, none, none, none, {}, none, none)
+        val act = Actions({ a, _ -> opened += a.pkg; true }, {}, none, none, none, none, none, none, none, none, {}, none, none)
         ui.mainClock.autoAdvance = false
         ui.setContent {
             BoxWithConstraints {
@@ -407,6 +409,7 @@ class HomeTest {
 
     @Test fun aSlowPullNeverLeavesTheDrawerHalfOpen() {
         openDrawer()
+        ui.onNodeWithContentDescription("Settings").assertDoesNotExist() // A screen reader must not reach the Home below.
         val top = ui.onNodeWithText("What shall we open?").fetchSemanticsNode().positionInRoot.y
         ui.onRoot().performTouchInput { down(Offset(px(900f), px(700f))); repeat(10) { moveBy(Offset(0f, px(9f)), 60) }; up() }
         settle()
@@ -515,6 +518,31 @@ class HomeTest {
         ui.onNode(hasSetTextAction()).performTextInput("ple"); settle(300)
         ui.onNode(hasSetTextAction()).performImeAction(); settle()
         assertEquals(listOf("com.plexapp.android"), opened)
+    }
+
+    @Test fun theDrawerAndTheHistoryStartOverEveryTime() {
+        openDrawer()
+        ui.onNode(hasSetTextAction()).performClick(); ui.onNode(hasSetTextAction()).performTextInput("ple"); settle()
+        presses++; settle()
+        openDrawer(); draw()
+        ui.onNodeWithText("What shall we open?").assertIsDisplayed()
+        ui.onNode(hasSetTextAction()).assertIsNotFocused()
+        ui.onNodeWithText("Calculator").assertIsDisplayed()
+        presses++; settle()
+        repeat(2) {
+            ui.onNodeWithText("3 h 5 min more", substring = true).performClick(); settle(3_000)
+            ui.onNodeWithText("9 hours, 1 minute", substring = true).assertIsDisplayed()
+            ui.onNodeWithContentDescription("5 h 56 min", substring = true).performClick(); settle()
+            ui.onNodeWithText("You took 12 seats in", substring = true).assertIsDisplayed()
+            ui.onNodeWithText("Close").performClick(); settle()
+        }
+    }
+
+    @Test fun anUpdateLightsTheGear() {
+        ui.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        model.update = Update("9.0", "", "", ""); model.updating = Updating.FOUND; settle(); draw()
+        ui.onNodeWithContentDescription("Settings, there’s an update").performClick(); settle(); draw()
+        ui.onNodeWithText("Update").assertIsDisplayed()
     }
 
     @Test fun openingANewsTeachesAndTheProfileCanBeCleared() {

@@ -81,6 +81,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -113,7 +115,10 @@ class DrawerState(private val scope: CoroutineScope) {
         }
     }
     /** [speed] is in full openings per second, positive upwards. */
-    fun settle(speed: Float) = go(if (abs(speed) > .5f) speed > 0 else p.value > .5f, speed)
+    fun settle(speed: Float) {
+        // The finger has already closed it, and may be resting or bouncing back below the edge.
+        if (p.value > 0f) go(if (abs(speed) > .5f) speed > 0 else p.value > .5f, speed)
+    }
     suspend fun reset() { picking = false; p.snapTo(0f) }
     fun go(open: Boolean, speed: Float = 0f) {
         if (!open) picking = false
@@ -126,9 +131,13 @@ private fun initial(a: AppEntry) = plain(a.label).firstOrNull()?.uppercaseChar()
 private val alphabet = ('A'..'Z') + '#'
 
 @Composable
-fun Drawer(m: Model, s: DrawerState, open: (AppEntry, Rect) -> Unit, info: (AppEntry) -> Unit) {
+fun Drawer(m: Model, s: DrawerState, ready: Boolean, open: (AppEntry, Rect) -> Unit, info: (AppEntry) -> Unit) {
     val visible by remember { derivedStateOf { s.p.value > 0f } }
-    if (!visible) return
+    if (visible || ready) Kept(visible) { Sheet(m, s, { visible }, open, info) }
+}
+
+@Composable
+private fun Sheet(m: Model, s: DrawerState, visible: () -> Boolean, open: (AppEntry, Rect) -> Unit, info: (AppEntry) -> Unit) {
     val unit = LocalDensity.current.density
     val haptic = LocalHapticFeedback.current
     val focus = LocalFocusManager.current
@@ -136,7 +145,11 @@ fun Drawer(m: Model, s: DrawerState, open: (AppEntry, Rect) -> Unit, info: (AppE
     var menu by remember { mutableStateOf<Pair<AppEntry, Rect>?>(null) }
     val shown = remember(m.apps, query) { val q = plain(query.trim()); m.apps.filter { plain(it.label).contains(q) } }
 
+    val name = stringResource(R.string.all_apps)
+    val ask = stringResource(if (s.picking) R.string.pick_app else R.string.search_app)
+
     BackHandler(menu != null) { menu = null }
+    OnShown(visible) { if (!it) { query = ""; menu = null; focus.clearFocus() } }
 
     fun tap(a: AppEntry, r: Rect) {
         focus.clearFocus()
@@ -162,21 +175,22 @@ fun Drawer(m: Model, s: DrawerState, open: (AppEntry, Rect) -> Unit, info: (AppE
     }
 
     Box(
-        Modifier.offset(36.dp, 92.dp).wrapContentSize(Alignment.TopStart, unbounded = true).size(1848.dp, 1500.dp).graphicsLayer { translationY = (1 - s.p.value) * SHEET_TRAVEL.dp.toPx() }
-            .clip(RoundedCornerShape(52.dp)).background(SHEET)
+        Modifier.offset(36.dp, 92.dp).wrapContentSize(Alignment.TopStart, unbounded = true).size(1848.dp, 1500.dp)
+            .graphicsLayer { if (Ease.fades) alpha = s.p.value.coerceIn(0f, 1f) else translationY = (1 - s.p.value) * SHEET_TRAVEL.dp.toPx() }
+            .clip(RoundedCornerShape(52.dp)).background(SHEET).semantics { paneTitle = name }
             .draggable(rememberDraggableState { s.drag(it / unit) }, Orientation.Vertical, onDragStopped = { s.settle(-it / unit / SHEET_TRAVEL) }),
     ) {
         Box(Modifier.align(Alignment.TopCenter).offset(y = 18.dp).size(72.dp, 6.dp).background(Color(0x59FFFFFF), RoundedCornerShape(3.dp)))
         val big = style(56.sp, weight = FontWeight.Medium).copy(letterSpacing = (-1.6).sp)
         BasicTextField(
-            query, { query = it }, Modifier.offset(72.dp, 48.dp).width(1400.dp), textStyle = big, singleLine = true, cursorBrush = SolidColor(Ink),
+            query, { query = it }, Modifier.offset(72.dp, 48.dp).width(1400.dp).semantics { contentDescription = ask }, textStyle = big, singleLine = true, cursorBrush = SolidColor(Ink),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions { if (query.isBlank()) focus.clearFocus() else shown.firstOrNull()?.let { tap(it, Rect.Zero) } },
             decorationBox = { inner ->
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
                     Glyph(Icons.SEARCH, 42.dp, color = Dim)
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) T(stringResource(if (s.picking) R.string.pick_app else R.string.search_app), 56.sp, color = Dim, weight = FontWeight.Medium, spacing = (-1.6).sp)
+                        if (query.isEmpty()) T(ask, 56.sp, color = Dim, weight = FontWeight.Medium, spacing = (-1.6).sp)
                         inner()
                     }
                 }
@@ -185,8 +199,8 @@ fun Drawer(m: Model, s: DrawerState, open: (AppEntry, Rect) -> Unit, info: (AppE
         T(pluralStringResource(R.plurals.apps_count, m.apps.size, m.apps.size), 23.sp, Modifier.align(Alignment.TopEnd).offset((-72).dp, 72.dp), Dim)
         if (shown.isEmpty()) T(stringResource(R.string.no_app_found), 25.sp, Modifier.offset(72.dp, 200.dp), Soft)
         val hold = { a: AppEntry, r: Rect -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = a to r }
-        if (m.shelves == Shelves.CINEMA) CinemaShelves(m, shown, query.isBlank(), s.picking, Modifier.nestedScroll(pull), ::tap, hold)
-        else ClassicIndex(m, shown, s.picking, { query = "" }, ::tap, hold)
+        if (m.shelves == Shelves.CINEMA) CinemaShelves(m, shown, query.isBlank(), s.picking, Modifier.nestedScroll(pull), ::tap, hold, visible)
+        else ClassicIndex(m, shown, s.picking, { query = "" }, ::tap, hold, visible)
     }
 
     menu?.let { (a, r) ->
@@ -216,19 +230,21 @@ fun Drawer(m: Model, s: DrawerState, open: (AppEntry, Rect) -> Unit, info: (AppE
 @Composable
 fun CinemaShelves(
     m: Model, shown: List<AppEntry>, sorted: Boolean, picking: Boolean, modifier: Modifier, tap: (AppEntry, Rect) -> Unit, hold: (AppEntry, Rect) -> Unit,
+    visible: () -> Boolean = { true },
 ) {
+    val list = rememberLazyGridState()
     val films = if (sorted) shown.filter { brandOf(it.pkg)?.diary == false }.sortedBy { a -> brands.indexOfFirst { a.pkg in it.packages } } else emptyList()
     val rest = shown - films.toSet()
     val fan = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { fan.animateTo(1.4f, tween(1400, easing = LinearEasing)) }
+    OnShown(visible) { if (it) fan.animateTo(1.4f, tween(1400, easing = LinearEasing)) else { fan.snapTo(0f); list.scrollToItem(0) } }
     val e = remember { Entrance { fan.value } }
     LazyVerticalGrid(
-        GridCells.Fixed(10), modifier.offset(y = 146.dp).size(1848.dp, 962.dp + margin().height),
+        GridCells.Fixed(10), modifier.offset(y = 146.dp).size(1848.dp, 962.dp + margin().height), list,
         contentPadding = PaddingValues(56.dp, 20.dp, 56.dp, 60.dp), verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
         if (films.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "films") {
             Column(Modifier.layout { it, c -> it.measure(c.copy(minWidth = c.maxWidth + 112.dp.roundToPx(), maxWidth = c.maxWidth + 112.dp.roundToPx())).run { layout(c.maxWidth, height) { place(-56.dp.roundToPx(), 0) } } }) {
-                T(stringResource(R.string.shelf_films), 28.sp, Modifier.padding(start = 72.dp, bottom = 20.dp).enter(e, 0f, .6f), weight = FontWeight.Medium)
+                T(stringResource(R.string.shelf_films), 28.sp, Modifier.padding(start = 72.dp, bottom = 20.dp).enter(e, 0f, .6f).semantics { heading() }, weight = FontWeight.Medium)
                 LazyRow(contentPadding = PaddingValues(horizontal = 72.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     itemsIndexed(films, key = { _, a -> a.component.flattenToShortString() }) { i, a ->
                         Cover(m, a, inRow = picking && a.pkg in m.row, Modifier.enter(e, .06f + i.coerceAtMost(6) * .05f, .8f, dx = 90.dp, from = .94f), tap, hold)
@@ -237,7 +253,7 @@ fun CinemaShelves(
             }
         }
         if (films.isNotEmpty() && rest.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "rest") {
-            T(stringResource(R.string.shelf_rest), 28.sp, Modifier.padding(start = 16.dp, top = 14.dp).enter(e, .2f, .6f), weight = FontWeight.Medium)
+            T(stringResource(R.string.shelf_rest), 28.sp, Modifier.padding(start = 16.dp, top = 14.dp).enter(e, .2f, .6f).semantics { heading() }, weight = FontWeight.Medium)
         }
         itemsIndexed(rest, key = { _, a -> a.component.flattenToShortString() }) { i, a ->
             AppCell(
@@ -256,7 +272,7 @@ private fun Cover(m: Model, a: AppEntry, inRow: Boolean, modifier: Modifier, tap
     val s by animateFloatAsState(if (down) .95f else 1f, spring(.7f, 520f), label = "cover")
     Box(
         modifier.size(336.dp, 184.dp).graphicsLayer { scaleX = s; scaleY = s; alpha = if (inRow) .4f else 1f }.onGloballyPositioned { where = it.boundsInRoot() }
-            .combinedClickable(source, null, onLongClick = { hold(a, where) }, onClick = { tap(a, where) })
+            .combinedClickable(source, null, onLongClickLabel = stringResource(R.string.app_options), onLongClick = { hold(a, where) }, onClick = { tap(a, where) })
             .semantics { contentDescription = a.label }.clip(RoundedCornerShape(28.dp)),
         Alignment.Center,
     ) { Box(Modifier.requiredSize(CARD_W.dp, CARD_H.dp).scale(336 / CARD_W)) { Face(m, a, false, Modifier.fillMaxSize()) } }
@@ -265,7 +281,9 @@ private fun Cover(m: Model, a: AppEntry, inRow: Boolean, modifier: Modifier, tap
 private const val LINES = 15
 
 @Composable
-fun ClassicIndex(m: Model, shown: List<AppEntry>, picking: Boolean, clear: () -> Unit, tap: (AppEntry, Rect) -> Unit, hold: (AppEntry, Rect) -> Unit) {
+fun ClassicIndex(
+    m: Model, shown: List<AppEntry>, picking: Boolean, clear: () -> Unit, tap: (AppEntry, Rect) -> Unit, hold: (AppEntry, Rect) -> Unit, visible: () -> Boolean = { true },
+) {
     val haptic = LocalHapticFeedback.current
     val list = rememberLazyGridState()
     var letter by remember { mutableStateOf<Char?>(null) }
@@ -275,7 +293,7 @@ fun ClassicIndex(m: Model, shown: List<AppEntry>, picking: Boolean, clear: () ->
         letter?.let { l -> list.animateScrollToItem(sorted.indexOfFirst { initial(it) == l }.coerceAtLeast(0) / LINES * LINES) }
     }
     val fan = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { fan.animateTo(1.4f, tween(1400, easing = LinearEasing)) }
+    OnShown(visible) { if (it) fan.animateTo(1.4f, tween(1400, easing = LinearEasing)) else { fan.snapTo(0f); list.scrollToItem(0) } }
     val e = remember { Entrance { fan.value } }
     Column(
         Modifier.offset(68.dp, 176.dp).size(306.dp, 880.dp + margin().height).pointerInput(m.apps) {
@@ -338,7 +356,7 @@ private fun AppLine(a: AppEntry, letter: Char?, lit: Boolean?, inRow: Boolean, m
         T(letter?.toString().orEmpty(), 26.sp, Modifier.width(44.dp).clearAndSetSemantics { }, Dim, FontWeight.Medium)
         Row(
             Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = s; scaleY = s; alpha = o; transformOrigin = TransformOrigin(0f, .5f) }
-                .onGloballyPositioned { where = it.boundsInRoot() }.combinedClickable(source, null, onLongClick = { hold(where) }, onClick = { tap(where) }),
+                .onGloballyPositioned { where = it.boundsInRoot() }.combinedClickable(source, null, onLongClickLabel = stringResource(R.string.app_options), onLongClick = { hold(where) }, onClick = { tap(where) }),
             Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
         ) {
             Image(a.icon, null, Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)))
@@ -356,7 +374,7 @@ private fun AppCell(a: AppEntry, inRow: Boolean, modifier: Modifier, tap: (Rect)
     val s by animateFloatAsState(if (down) .92f else 1f, spring(.7f, 520f), label = "cell")
     Column(
         modifier.graphicsLayer { scaleX = s; scaleY = s; alpha = if (inRow) .4f else 1f }.onGloballyPositioned { where = it.boundsInRoot() }
-            .combinedClickable(source, null, onLongClick = { hold(where) }, onClick = { tap(where) }),
+            .combinedClickable(source, null, onLongClickLabel = stringResource(R.string.app_options), onLongClick = { hold(where) }, onClick = { tap(where) }),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(a.icon, null, Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)))

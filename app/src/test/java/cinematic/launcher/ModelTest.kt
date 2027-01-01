@@ -2,6 +2,7 @@ package cinematic.launcher
 
 import android.Manifest
 import android.app.Application
+import android.app.UiModeManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,9 @@ import cinematic.launcher.data.Lang
 import cinematic.launcher.data.News
 import cinematic.launcher.data.Source
 import cinematic.launcher.data.ago
+import cinematic.launcher.ui.Aid
+import cinematic.launcher.ui.Ease
+import cinematic.launcher.ui.Shade
 import cinematic.launcher.ui.Top
 import java.io.File
 import java.time.Instant
@@ -48,6 +52,18 @@ class ModelTest {
         m.show(news); assertEquals(true, m.ready[photo])
         photo.delete()
         m.show(news); assertEquals(null, m.ready[photo])
+    }
+
+    @Test fun theTabletCanOnlyAskForMoreHelp() {
+        val tablet = shadowOf(ctx.getSystemService(UiModeManager::class.java))
+        val m = Model(ctx)
+        assertEquals(0f, Ease.shade); assertEquals(emptySet<Aid>(), Ease.aids)
+        m.darken(Shade.SOME); m.aid(Aid.STILL, true)
+        tablet.setContrast(1f); m.refresh()
+        assertEquals(Shade.DARK.amount, Ease.shade); assertEquals(setOf(Aid.STILL, Aid.LIGHT, Aid.SOLID), Ease.aids)
+        m.darken(Shade.DARKEST); assertEquals(Shade.DARKEST.amount, Ease.shade)
+        tablet.setContrast(0f); Model(ctx)
+        assertEquals("the choices are kept", Shade.DARKEST.amount, Ease.shade); assertEquals(setOf(Aid.STILL), Ease.aids)
     }
 
     private fun langs(m: Model) = m.editions.map { it.lang }

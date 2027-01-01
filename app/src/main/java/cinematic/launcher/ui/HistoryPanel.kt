@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +39,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -54,11 +57,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -73,20 +79,40 @@ import java.util.Locale
 val SHEET = Color(0xFF0E1020)
 
 fun Modifier.sheet(p: () -> Float, origin: TransformOrigin) = offset(168.dp, 36.dp).size(1716.dp, 1128.dp).graphicsLayer {
-    alpha = (p() * 1.6f).coerceIn(0f, 1f); transformOrigin = origin; scaleX = .9f + .1f * p(); scaleY = scaleX
+    alpha = (p() * 1.6f).coerceIn(0f, 1f); transformOrigin = origin; if (!Ease.fades) { scaleX = .9f + .1f * p(); scaleY = scaleX }
 }.clip(RoundedCornerShape(44.dp)).background(SHEET)
     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
 
+/** The history opens upwards from the hours on the Home: at 0 its edges are theirs. */
+private class Unfolding(private val p: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = with(density) {
+        val away = 1 - p.coerceIn(0f, 1f)
+        val side = 16.dp.toPx() * away
+        Outline.Rounded(RoundRect(side, 790.dp.toPx() * away, size.width - side, size.height - side, CornerRadius(44.dp.toPx())))
+    }
+}
+
 private const val ROWS = 8
+
+/** Seats and dates are already coming in while the panel opens, so it never shows empty. */
+private const val HEAD_START = .25f
 private val BEND = 24.dp
 
 private fun YearMonth.name(locale: Locale) = label(locale) + if (year == YearMonth.now().year) "" else " $year"
 
 @Composable
-fun HistoryPanel(p: () -> Float, row: List<AppEntry>, months: Map<YearMonth, Map<String, Long>>, days: Map<LocalDate, Map<String, Long>>, close: () -> Unit) {
+fun HistoryPanel(
+    p: () -> Float, ready: Boolean, row: List<AppEntry>, months: Map<YearMonth, Map<String, Long>>, days: Map<LocalDate, Map<String, Long>>, today: LocalDate, close: () -> Unit,
+) {
     val visible by remember { derivedStateOf { p() > 0f } }
-    if (!visible) return
-    val now = YearMonth.now()
+    if (visible || ready) Kept(visible) { Months(p, { visible }, row, months, days, today, close) }
+}
+
+@Composable
+private fun Months(
+    p: () -> Float, visible: () -> Boolean, row: List<AppEntry>, months: Map<YearMonth, Map<String, Long>>, days: Map<LocalDate, Map<String, Long>>, today: LocalDate, close: () -> Unit,
+) {
+    val now = YearMonth.from(today)
     val res = LocalResources.current
     val locale = res.locale
     var picked by remember { mutableStateOf(now) }
@@ -94,19 +120,24 @@ fun HistoryPanel(p: () -> Float, row: List<AppEntry>, months: Map<YearMonth, Map
         val some = months.keys.filter { it <= now && seen(row, months[it]).total() > 0 }
         generateSequence(some.minOrNull() ?: now) { it.plusMonths(1) }.takeWhile { it <= now }.map { it to seen(row, months[it]).total() }.toList()
     }
-    val clock = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { clock.animateTo(3f, tween(3000, easing = LinearEasing)) }
+    val clock = remember { Animatable(HEAD_START) }
+    OnShown(visible) { if (it) clock.animateTo(3f, tween(3000, easing = LinearEasing)) else { clock.snapTo(HEAD_START); picked = now } }
     val e = remember { Entrance { clock.value } }
 
     @Composable
     fun chart(month: YearMonth, e: Entrance) =
-        Chart(days, bands(seen(row, months[month]).filter { it.second > 0 }), null, if (month == now) LocalDate.now() else month.atEndOfMonth(), e, .25f, month == now)
+        Chart(days, bands(seen(row, months[month]).filter { it.second > 0 }), null, if (month == now) today else month.atEndOfMonth(), e, .25f, month == now)
 
-    Box(Modifier.sheet(p, TransformOrigin(.1f, .85f))) {
+    val name = stringResource(R.string.hours_history)
+    Box(
+        Modifier.offset(168.dp, 36.dp).size(1716.dp, 1128.dp).semantics { paneTitle = name }.graphicsLayer { alpha = (if (Ease.fades) p() else p() * 5).coerceIn(0f, 1f); clip = true; shape = Unfolding(if (Ease.fades) 1f else p()) }.background(SHEET)
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
+            .graphicsLayer { if (!Ease.fades) translationY = 70.dp.toPx() * (1 - p()) },
+    ) {
         Pill(stringResource(R.string.close), Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 32.dp), onClick = close)
         AnimatedContent(picked, Modifier.fillMaxSize(), { fadeIn(tween(420, 120)) togetherWith fadeOut(tween(200)) }, label = "month") { month ->
-            val seats = remember { Animatable(0f) }
-            LaunchedEffect(Unit) { seats.animateTo(3f, tween(3000, easing = LinearEasing)) }
+            val seats = remember { Animatable(HEAD_START) }
+            OnShown(visible) { if (it) seats.animateTo(3f, tween(3000, easing = LinearEasing)) else seats.snapTo(HEAD_START) }
             val c = chart(month, remember { Entrance { seats.value } })
             val total = totals.firstOrNull { it.first == month }?.second ?: 0L
             val before = totals.firstOrNull { it.first == month.minusMonths(1) }?.second ?: 0L
@@ -135,7 +166,7 @@ fun HistoryPanel(p: () -> Float, row: List<AppEntry>, months: Map<YearMonth, Map
                 Row(Modifier.width(1500.dp).height(52.dp).padding(top = 8.dp).clearAndSetSemantics { }) {
                     for (d in 1..c.count) {
                         val side = (d - (c.count + 1) / 2f) / (c.count / 2f)
-                        Box(Modifier.weight(1f).wrapContentWidth(unbounded = true).offset(y = BEND * -(side * side)), Alignment.Center) { DateLabel(c, d) }
+                        Box(Modifier.weight(1f).wrapContentWidth(unbounded = true).offset(y = BEND * -(side * side)).enter(c.e, .3f, .5f), Alignment.Center) { DateLabel(c, d) }
                     }
                 }
                 Legend(c.bands, c.e, Modifier.padding(horizontal = 60.dp), Arrangement.spacedBy(56.dp, Alignment.CenterHorizontally), .7f)

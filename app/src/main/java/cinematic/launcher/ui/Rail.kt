@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,9 +35,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import cinematic.launcher.Model
 import cinematic.launcher.R
@@ -51,6 +54,7 @@ fun Modifier.capture(layer: GraphicsLayer) = drawWithContent {
 private fun Modifier.frosted(glass: GraphicsLayer, behind: List<GraphicsLayer>, x: Dp, y: Dp, amount: () -> Float) = drawBehind {
     val k = amount()
     if (k == 0f) return@drawBehind
+    if (Ease.solid) return@drawBehind drawRoundRect(SHEET, cornerRadius = CornerRadius(size.width / 2), alpha = k)
     val margin = 72.dp.toPx()
     val blur = 30.dp.toPx() * k
     // Computed outside record(), where toPx() recurses forever.
@@ -71,7 +75,6 @@ private fun Modifier.frosted(glass: GraphicsLayer, behind: List<GraphicsLayer>, 
 }
 
 private val RAIL_X = 46.dp
-private val RAIL_Y = 392.dp
 
 /** The layers in [behind] must cover the whole screen, or the frosted glass shows a gap. */
 @Composable
@@ -80,9 +83,11 @@ fun Rail(
     home: () -> Unit, apps: () -> Unit, settings: () -> Unit,
 ) {
     val charge by rememberCharge()
+    val height = if (charge != null) 496.dp else 416.dp
+    val y = (1200.dp - height) / 2
     Column(
-        Modifier.offset(RAIL_X, RAIL_Y).size(84.dp, 1200.dp - RAIL_Y * 2 + if (charge != null) 80.dp else 0.dp)
-            .frosted(rememberGraphicsLayer(), behind, RAIL_X, RAIL_Y) { under() * e.p(.7f, .8f) },
+        Modifier.offset(RAIL_X, y).size(84.dp, height)
+            .frosted(rememberGraphicsLayer(), behind, RAIL_X, y) { (if (Ease.solid) 1f else under()) * e.p(.7f, .8f) },
         Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         val items = listOf(
@@ -90,7 +95,7 @@ fun Rail(
             Triple("Google News", Icons.NEWS, act.allNews),
             Triple(stringResource(R.string.weather), Icons.CLOUD, { if (m.located) act.weather() else act.askLocation() }),
             Triple(stringResource(R.string.all_apps), Icons.GRID, apps),
-            Triple(stringResource(R.string.settings), Icons.GEAR, settings),
+            Triple(stringResource(if (m.update != null) R.string.settings_update else R.string.settings), Icons.GEAR, settings),
         )
         items.forEachIndexed { i, (name, icon, run) ->
             val on = icon == if (inSettings) Icons.GEAR else Icons.HOME
@@ -104,7 +109,10 @@ fun Rail(
                     Modifier.align(Alignment.CenterStart).graphicsLayer { alpha = lit; scaleY = lit }.size(4.dp, 26.dp)
                         .background(lerp(Color(moment.tone), Color.White, .35f), RoundedCornerShape(2.dp)),
                 )
-                Glyph(icon, 32.dp, color = Ink.copy(alpha = .62f + .38f * lit), fill = on)
+                Glyph(icon, 32.dp, color = Ink.copy(alpha = if (Ease.light) 1f else .62f + .38f * lit), fill = on)
+                if (icon == Icons.GEAR && m.update != null) Box(Modifier.offset(15.dp, (-15).dp).size(24.dp).background(Color(0xFFE5342B), CircleShape), Alignment.Center) {
+                    Tight(1.12f) { T("1", 15.sp, weight = FontWeight.SemiBold) }
+                }
             }
         }
         charge?.let { Battery(it, Modifier.enter(e, 1f, .8f, dx = (-60).dp, from = .7f)) }

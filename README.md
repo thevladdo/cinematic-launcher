@@ -7,13 +7,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.3-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.3">
+  <img src="https://img.shields.io/badge/version-1.1.4-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.4">
   <img src="https://img.shields.io/badge/Android-13%2B-27a9bd?style=flat-square&labelColor=11121c" alt="Android 13 or later">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1a7fdb?style=flat-square&labelColor=11121c" alt="Kotlin and Jetpack Compose">
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.webp" width="100%" alt="Three tablets with the three layouts of the Cinematic home screen. The one in front shows The Last of Us on the night version of the Prism background">
+  <img src="docs/images/hero.webp" width="100%" alt="Three tablets with the three layouts of the Cinematic home screen. The one in front shows The Last of Us on the night version of the Horizon background">
 </p>
 
 Cinematic is an Android tablet launcher built around films and series. Your streaming apps sit in a row of large cards. Under them, a chart shows how long you used each one this month, day by day. Above them you find what’s new: a series that just came out, the weather, the news about films.
@@ -29,6 +29,7 @@ It also has:
 - the battery level in the side bar
 - Google News in the app’s language, in one of 44 others, or in both
 - eight animated backgrounds that follow the time of day and the app at the front of the row, or a photo of yours
+- larger text, more contrast and less movement, each with its own setting
 - an interface in English, Italian, Romanian, French and Spanish
 - a second edition for Xiaomi tablets that keeps the HyperOS gestures
 - a button to go back to the launcher you had before
@@ -58,7 +59,9 @@ You need a tablet with Android 13 or later.
 
 ### Updates
 
-From 1.1.2 on, Cinematic updates itself. Scroll down to **Updates** in the settings and tap **Check**. If there’s a newer version on GitHub, **What’s new** opens its notes and **Update** installs it. Your apps, hours and settings stay as they are.
+Cinematic looks for a new version on GitHub once a week. When there is one, a red 1 appears on the settings icon and the settings open on **Updates**: **What’s new** shows the notes and **Update** installs it. Your apps, hours and settings stay as they are. To look right away, tap **Check**.
+
+Versions 1.1.2 and 1.1.3 only look when you tap **Check**.
 
 The first time, Android opens the page where you allow Cinematic to install apps. Turn it on and go back: the download starts on its own. Then Cinematic closes, and reopens if it’s your default Home. Some tablets may ask you to confirm each update.
 
@@ -213,9 +216,23 @@ You can also use a photo. It doesn’t move or change with the hour. The brighte
 
 <p align="center"><img src="docs/images/settings.webp" width="100%" alt="The settings panel, with the look and the permissions on the left, app order and news on the right"></p>
 
-The look, the permissions, the language and the updates are on the left, app order and news on the right. The side bar stays in sight, and its buttons still work.
+The look, the accessibility settings, the permissions, the language and the updates are on the left, app order and news on the right. The side bar stays in sight, and its buttons still work.
 
 The ring under the gear is the battery. It’s white, turns amber as the charge drops and red from 15% down. A bolt means the tablet is charging.
+
+### Accessibility
+
+<p align="center"><img src="docs/images/accessibility.webp" width="100%" alt="The accessibility page, with a preview of the home screen on the left and the contrast settings open on the right"></p>
+
+In **Settings > Accessibility**, tap an item to open its settings. The preview next to them changes as you choose.
+
+| Item | What you can change |
+| --- | --- |
+| **Text** | **Large** or **Very large** |
+| **Contrast** | How dark the background gets, in four steps from 30% to 90%, lighter text, and a solid side bar |
+| **Movement** | A background that stays still, and fades in place of slides and zooms |
+
+Everything starts on **Auto**, which follows the tablet’s own font size, contrast and animation settings. If both the tablet and Cinematic ask for something, the one that helps more wins. Cinematic never changes the tablet’s settings. Screen readers, magnification and colour correction stay there, and **Tablet accessibility** opens that page.
 
 ### Going back to your launcher
 
@@ -239,9 +256,11 @@ La prima volta che apri Cinematic scegli la lingua, poi come vuoi la parte alta,
 
 L’interfaccia segue la lingua del tablet, ma puoi sceglierne un’altra, all’inizio o dalle impostazioni, fra italiano, inglese, romeno, francese e spagnolo. Le notizie possono arrivare nella lingua dell’app, in un’altra a tua scelta fra 44 o in entrambe.
 
+In **Impostazioni > Accessibilità** puoi ingrandire i testi, scurire lo sfondo e ridurre il movimento, una voce alla volta. Finché lasci tutto su **Auto**, Cinematic segue il tablet. Le impostazioni del tablet non le tocca mai.
+
 Per installarlo, scarica l’APK dall’[ultima release](https://github.com/thevladdo/cinematic-launcher/releases/latest) sul tablet e aprilo. Nell’ultima pagina della configurazione tocca **Home predefinita** e scegli Cinematic. Lì trovi anche le altre autorizzazioni, tutte facoltative.
 
-Dalla 1.1.2 Cinematic si aggiorna da solo: in fondo alle impostazioni, sotto **Aggiornamenti**, tocca **Controlla** e poi **Aggiorna**. La prima volta Android ti chiede di autorizzare Cinematic a installare app. Le app, le ore e le impostazioni restano come sono.
+Una volta alla settimana Cinematic cerca una nuova versione. Se c’è, sull’icona delle impostazioni compare un 1 rosso: aprile e tocca **Aggiorna**. Per cercarla subito c’è **Controlla**, in fondo alle impostazioni. La prima volta Android ti chiede di autorizzare Cinematic a installare app. Le app, le ore e le impostazioni restano come sono.
 
 Android può negare l’accesso ai dati di utilizzo, perché l’app non arriva da uno store. In quel caso torna su Cinematic, che ti propone di aprire la sua scheda nelle impostazioni del tablet. Cerca la voce che consente le impostazioni con restrizioni, di solito nei tre puntini in alto a destra, toccala e riprova.
 
@@ -266,7 +285,7 @@ To work, the app contacts these services:
 | Open-Meteo | Your approximate position, rounded to two decimals (about 1 km) |
 | Android’s geocoder | Your approximate position, to get the name of the town |
 | TVmaze | Requests for the calendar of new episodes and for the series pictures |
-| GitHub | A request for the latest version when you tap **Check**, and one for the APK when you tap **Update** |
+| GitHub | A request for the latest version once a week, when you tap **Check** and, if an update is waiting, when Cinematic restarts. One for the APK when you tap **Update** |
 
 The gestures edition has an accessibility service. It only receives window changes from Xiaomi’s launcher. It can’t read what’s on the screen.
 
@@ -306,6 +325,7 @@ The code is in `app/src/main/java/cinematic/launcher/`.
 | `ui/` | The interface in Jetpack Compose, one file per part |
 | `ui/Background.kt`, `ui/Shaders.kt` | The backgrounds, eight AGSL shaders |
 | `ui/Look.kt`, `ui/Studio.kt` | What can be chosen about the look, and the screens to choose it |
+| `ui/Accessibility.kt` | Text size, contrast and movement, and the screen to choose them |
 
 The texts are in `app/src/main/res/values/strings.xml`, with one `values-…` folder for each other language.
 
@@ -317,7 +337,7 @@ The interface is laid out on a 1920×1200 canvas. `MainActivity` sets the densit
 ./gradlew :app:testStandardDebugUnitTest
 ```
 
-They run on the computer with Robolectric, no tablet or emulator needed. They cover how hours are counted, news selection, saved data and the main screens, including a check that no label is cut off in any of the five languages. The first run downloads Robolectric’s Android libraries.
+They run on the computer with Robolectric, no tablet or emulator needed. They cover how hours are counted, news selection, saved data and the main screens, including a check that no label is cut off in any of the five languages at the largest text size. The first run downloads Robolectric’s Android libraries.
 
 The shaders need a real GPU, so in the tests those backgrounds come out black. Check them on a device.
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +57,7 @@ fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit,
         GoogleG(42.dp); Spacer(Modifier.width(20.dp)); T("Google News", 25.sp, weight = FontWeight.Medium)
         Spacer(Modifier.weight(1f)); T(stringResource(R.string.news_all), 21.sp, Modifier.press(onClick = all), Soft)
     }
+    val large = LocalDensity.current.fontScale > 1.2f
     val pages = m.news.chunked(3)
     if (pages.isEmpty()) T(stringResource(R.string.news_empty), 23.sp, Modifier.align(Alignment.Center), Soft)
     else {
@@ -73,7 +75,7 @@ fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit,
                     val big = if (img != null) 25 else 31
                     T(
                         p[0].title, big.sp, Modifier.offset(x, 4.dp).width(430.dp - x), weight = FontWeight.Medium,
-                        lines = if (img != null) 5 else 4, lineHeight = (big * 1.24f).sp,
+                        lines = if (img != null && !large) 5 else 4, lineHeight = (big * 1.24f).sp,
                     )
                     T("${ago(p[0].time, locale)}, ${p[0].source}", 18.sp, Modifier.offset(x, 180.dp).width(430.dp - x), Dim)
                 }
@@ -86,7 +88,7 @@ fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit,
                     ) { img ->
                         if (img != null) Thumb(img, Modifier.size(84.dp), 18.dp) { 1f }
                         Column(Modifier.padding(start = if (img != null) 102.dp else 0.dp), Arrangement.spacedBy(3.dp)) {
-                            T(n.title, 19.sp, weight = FontWeight.Medium, lines = 3, lineHeight = 23.sp)
+                            T(n.title, 19.sp, weight = FontWeight.Medium, lines = if (large) 2 else 3, lineHeight = 23.sp)
                             T("${ago(n.time, locale)}, ${n.source}", 17.sp, color = Dim)
                         }
                     }

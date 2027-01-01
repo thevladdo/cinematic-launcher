@@ -71,7 +71,7 @@ fun Greeting(own: Lang, next: () -> Unit) = Box(Modifier.fillMaxSize().press(str
                     val focus = ExpoOut.transform(((sharp.value - wait) * 2).coerceIn(0f, 1f))
                     val gone = PowerInOut.transform(((sharp.value - 1 - wait) * 2).coerceIn(0f, 1f))
                     alpha = focus * (1 - gone)
-                    translationY = (70 * (1 - focus) - 50 * gone).dp.toPx()
+                    if (!Ease.fades) translationY = (70 * (1 - focus) - 50 * gone).dp.toPx()
                     val r = (44 * (1 - focus) + 36 * gone).dp.toPx()
                     renderEffect = if (r > .5f) BlurEffect(r, r, TileMode.Decal) else null
                 },

@@ -47,13 +47,16 @@ import cinematic.launcher.Model
 import cinematic.launcher.R
 import java.time.LocalDateTime
 
+/** What the setup asks. Accessibility starts from the tablet’s own settings, so it can wait. */
+private val steps = Look.entries - Look.ACCESS
+
 const val GREETING = -3
 private const val LANGUAGE = -2
 private const val START = -1
 
 @Composable
 fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissions: List<Setting>, done: () -> Unit) {
-    val last = Look.entries.size
+    val last = steps.size
     val step = m.step
     var scene by remember { mutableStateOf<Scene?>(null) }
     fun back() { if (scene != null) scene = null else m.goTo(step - 1) }
@@ -71,7 +74,7 @@ fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissi
             step, Modifier.size(1920.dp, 1200.dp),
             {
                 val way = if (targetState > initialState) 1 else -1
-                (fadeIn(tween(420, 120)) + slideInHorizontally(tween(760, 60, ExpoOut)) { it / 9 * way }) togetherWith
+                if (Ease.fades) FADE else (fadeIn(tween(420, 120)) + slideInHorizontally(tween(760, 60, ExpoOut)) { it / 9 * way }) togetherWith
                     (fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { -it / 12 * way })
             }, label = "step",
         ) { at ->
@@ -80,7 +83,7 @@ fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissi
                 LANGUAGE -> Languages(m.own, entrance()) { if (it != m.own) m.speak(it); m.goTo(START) }
                 START -> Hello({ m.goTo(0) }) { m.goTo(last) }
                 last -> Page(R.string.welcome_last, R.string.welcome_last_why) { Section(stringResource(R.string.permissions)) { Permissions(permissions) } }
-                else -> Look.entries[at].let { Page(it.label, it.why) { Chooser(it, m, now, accent, act, scene) { s -> scene = s } } }
+                else -> steps[at].let { Page(it.label, it.why) { Chooser(it, m, now, accent, act, scene) { s -> scene = s } } }
             }
         }
         if (step >= 0) Row(Modifier.align(Alignment.Center).offset(y = 520.dp).width(1676.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {

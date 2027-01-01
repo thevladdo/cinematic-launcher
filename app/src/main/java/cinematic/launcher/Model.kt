@@ -4,6 +4,7 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.Application
 import android.app.LocaleManager
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -20,12 +21,14 @@ import android.graphics.Color as AColor
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -57,11 +60,15 @@ import cinematic.launcher.data.Weather
 import cinematic.launcher.data.WeatherSource
 import cinematic.launcher.data.highlights
 import cinematic.launcher.data.sections
+import cinematic.launcher.ui.Aid
 import cinematic.launcher.ui.Bottom
+import cinematic.launcher.ui.Ease
 import cinematic.launcher.ui.GREETING
 import cinematic.launcher.ui.Moment
 import cinematic.launcher.ui.Scene
+import cinematic.launcher.ui.Shade
 import cinematic.launcher.ui.Shelves
+import cinematic.launcher.ui.TextSize
 import cinematic.launcher.ui.Top
 import cinematic.launcher.ui.brandOf
 import cinematic.launcher.ui.brands
@@ -98,6 +105,7 @@ enum class Updating(val busy: Boolean = false) { IDLE, CHECKING(true), LATEST, F
 /** Preference shared with [HomeRedirectService]. */
 const val LEFT = "left"
 private const val HALF_HOUR = 30 * 60_000L
+private const val WEEK = 7 * 24 * 60 * 60_000L
 
 class Model(app: Application) : AndroidViewModel(app) {
     private val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -139,6 +147,9 @@ class Model(app: Application) : AndroidViewModel(app) {
     var top by mutableStateOf(saved("top", Top.LINE)); private set
     var bottom by mutableStateOf(saved("bottom", Bottom.SEATS)); private set
     var shelves by mutableStateOf(saved("shelves", Shelves.CINEMA)); private set
+    var size by mutableStateOf(saved("size", TextSize.AUTO)); private set
+    var shade by mutableStateOf(saved("shade", Shade.AUTO)); private set
+    var aids by mutableStateOf(prefs.getStringSet("aids", null).orEmpty().mapNotNull { n -> Aid.entries.find { it.name == n } }.toSet()); private set
     var welcoming by mutableStateOf(!prefs.getBoolean("welcomed", false)); internal set
     /** Where the first start is. Saved because Android starts Cinematic again when it becomes the default Home. */
     var step by mutableStateOf(prefs.getInt("step", GREETING)); private set
@@ -178,6 +189,7 @@ class Model(app: Application) : AndroidViewModel(app) {
     var installer by mutableStateOf(false); internal set
     /** The user is on the page of that permission, and the update goes on when they come back. */
     private var allowing = false
+    private var updateAt = 0L
 
     internal var loaded = false
     private var newsAt = 0L
@@ -222,6 +234,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         launcherApps.registerCallback(packages)
         app.registerReceiver(installs, IntentFilter(Updates.RESULT), Context.RECEIVER_NOT_EXPORTED)
         SaveHours.schedule(app)
+        ease()
         loadApps()
         quietly("cache") {
             val (n, w) = withContext(Dispatchers.IO) { feed.cached(sections(subjects, editions), taste) to sky.cached() }
@@ -277,6 +290,26 @@ class Model(app: Application) : AndroidViewModel(app) {
     }
     fun dress(chosen: Bottom) { bottom = chosen; keep("bottom", chosen) }
     fun dress(chosen: Shelves) { shelves = chosen; keep("shelves", chosen) }
+    fun write(chosen: TextSize) { size = chosen; keep("size", chosen) }
+    fun darken(chosen: Shade) { shade = chosen; keep("shade", chosen); ease() }
+    fun aid(which: Aid, on: Boolean) {
+        aids = if (on) aids + which else aids - which
+        prefs.edit().putStringSet("aids", aids.map { it.name }.toSet()).apply()
+        ease()
+    }
+
+    /** The tablet can only ask for more help than what was chosen here, never take it away. */
+    private fun ease() {
+        val app = getApplication<Application>()
+        val tablet = when {
+            Build.VERSION.SDK_INT >= 36 && app.getSystemService(AccessibilityManager::class.java).isHighContrastTextEnabled -> Shade.DARK
+            Build.VERSION.SDK_INT < 34 -> Shade.AUTO
+            else -> app.getSystemService(UiModeManager::class.java).contrast.let { if (it >= 1f) Shade.DARK else if (it >= .5f) Shade.HALF else Shade.AUTO }
+        }
+        Ease.shade = maxOf(shade.amount, tablet.amount)
+        Ease.aids = if (tablet == Shade.AUTO) aids else aids + Aid.LIGHT + Aid.SOLID
+    }
+
     fun goTo(next: Int) { step = next; prefs.edit().putInt("step", next).apply() }
     fun welcomed() { welcoming = false; prefs.edit().putBoolean("welcomed", true).apply() }
 
@@ -374,6 +407,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         located = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         service = serviceOn()
         installer = ctx.packageManager.canRequestPackageInstalls()
+        ease()
         if (allowing) { allowing = false; if (installer) installUpdate() }
         default = ctx.packageManager.resolveActivity(home, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
             ?.activityInfo?.packageName == ctx.packageName
@@ -392,6 +426,18 @@ class Model(app: Application) : AndroidViewModel(app) {
         if (old(newsAt) && newsJob?.isActive != true) loadNews() else if (learned) rankNews()
         loadArt()
         loadReleases()
+        watchUpdates()
+    }
+
+    /** Saves the date only when there is nothing new. With an update waiting it looks again after a restart, and the badge comes back. */
+    private fun watchUpdates() {
+        val now = System.currentTimeMillis()
+        if (welcoming || update != null || updating.busy || !old(updateAt) || now - prefs.getLong("checked", 0) in 0..WEEK) return
+        updateAt = now
+        quietly("update") {
+            update = withContext(Dispatchers.IO) { updates.latest() }
+            if (update == null) prefs.edit().putLong("checked", now).apply() else updating = Updating.FOUND
+        }
     }
 
     fun checkUpdate() = update(Updating.CHECKING) {

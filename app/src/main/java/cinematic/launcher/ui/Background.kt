@@ -99,15 +99,16 @@ private fun Color.dimmedTo(like: Color): Color {
     return if (k >= 1) this else Color(red * k, green * k, blue * k)
 }
 
+/** [plain] leaves out the extra shade, for the pictures the background is chosen from. */
 @Composable
-fun Backdrop(scene: Scene, photo: File?, m: Moment, accent: Color?, live: Boolean, e: Entrance, scroll: () -> Float, drawer: () -> Float, pace: Int = 2600) {
+fun Backdrop(scene: Scene, photo: File?, m: Moment, accent: Color?, live: Boolean, e: Entrance, scroll: () -> Float, drawer: () -> Float, pace: Int = 2600, plain: Boolean = false) {
     val slow = tween<Color>(pace, easing = PowerInOut)
     val c = listOf(m.sky, m.ground, m.tone, m.deep, m.glow).map { animateColorAsState(Color(it), slow, label = "light") }
     val tone = animateColorAsState((accent ?: Color(m.tone)).dimmedTo(Color(m.tone)).let { if (m == Moment.MORNING) lerp(it, Color(m.glow), .4f) else it }, tween(1100, easing = PowerInOut), label = "accent")
     val air = animateFloatAsState(if (m == Moment.MORNING) 1f else 0f, tween(pace, easing = PowerInOut), label = "air")
     val light = remember { Light(c, tone, air) }
     val time = remember { mutableFloatStateOf(4f) }
-    val moving = live && scene.code != null
+    val moving = live && scene.code != null && !Ease.still
     val power = LocalContext.current.getSystemService(PowerManager::class.java)
     LaunchedEffect(moving) {
         // Zero means the user turned animations off in Android's settings.
@@ -124,6 +125,7 @@ fun Backdrop(scene: Scene, photo: File?, m: Moment, accent: Color?, live: Boolea
     val picture = if (scene.code == null) rememberImage(photo) else null
     val dark = remember(picture) { picture?.let { veil(brightness(it)) } }
     val shade by animateFloatAsState(dark ?: veil(m.bright), tween(if (dark == null) pace else 700, easing = PowerInOut), label = "veil")
+    val extra by animateFloatAsState(if (plain) 0f else Ease.shade, tween(700, easing = PowerInOut), label = "shade")
     Box(
         Modifier.fillMaxSize().background(Color.Black).drawWithContent {
             drawContent()
@@ -134,6 +136,7 @@ fun Backdrop(scene: Scene, photo: File?, m: Moment, accent: Color?, live: Boolea
                 drawRect(Brush.horizontalGradient(0f to veil, .78f to Color.Transparent), alpha = shade * .72f)
                 drawRect(Brush.verticalGradient(0f to veil, .3f to Color.Transparent, .46f to Color.Transparent, .86f to veil), alpha = shade * .8f)
             }
+            if (extra > 0f) drawRect(Color.Black, alpha = extra)
         },
     ) {
         Crossfade(scene, Modifier.fillMaxSize(), tween(900, easing = PowerInOut), "background") {
@@ -170,7 +173,7 @@ private fun Painted(code: String, l: Light, time: State<Float>, e: Entrance, scr
             fun put(name: String, c: Color) = shader.setFloatUniform(name, c.red, c.green, c.blue)
             shader.setFloatUniform("size", size.width, size.height)
             shader.setFloatUniform("time", time.value)
-            shader.setFloatUniform("phase", scroll().coerceIn(0f, 8f) * .22f + drawer() * .35f + (1 - e.p(0f, 3.2f)) * -.9f)
+            shader.setFloatUniform("phase", if (Ease.still) 0f else scroll().coerceIn(0f, 8f) * .22f + drawer() * .35f + (1 - e.p(0f, 3.2f)) * -.9f)
             shader.setFloatUniform("air", l.air.value)
             put("sky", l.sky); put("ground", l.ground); put("tone", l.tone); put("deep", l.deep); put("glow", l.glow)
             drawRect(brush)

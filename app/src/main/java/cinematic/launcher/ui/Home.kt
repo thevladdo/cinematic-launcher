@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,12 +54,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -71,12 +76,13 @@ import java.time.LocalDateTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class Actions(
     val launch: (AppEntry, Rect?) -> Boolean, val link: (String) -> Unit, val allNews: () -> Unit, val weather: () -> Unit,
     val askPhoto: () -> Unit, val askUsage: () -> Unit, val askLocation: () -> Unit, val askHome: () -> Unit, val askRedirect: () -> Unit,
-    val appInfo: (AppEntry) -> Unit, val ownInfo: () -> Unit, val leave: () -> Unit,
+    val accessibility: () -> Unit, val appInfo: (AppEntry) -> Unit, val ownInfo: () -> Unit, val leave: () -> Unit,
 )
 
 private class Launching(val app: AppEntry, val from: Rect)
@@ -98,9 +104,10 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
     val e = remember { Entrance { clock.value } }
     val waves = rememberGraphicsLayer()
     val cards = rememberGraphicsLayer()
+    val behind = remember { listOf(waves, cards) }
 
     fun show(panel: Animatable<Float, *>, open: Boolean) = scope.launch {
-        if (open) panel.animateTo(1f, spring(.8f, 320f, .001f)) else panel.animateTo(0f, spring(1f, 520f, .001f))
+        if (open) panel.animateTo(1f, if (panel === history) spring(1f, 170f, .001f) else spring(.8f, 320f, .001f)) else panel.animateTo(0f, spring(1f, 520f, .001f))
     }
 
     fun goHome() {
@@ -120,6 +127,9 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
             clock.animateTo(3.4f, tween(3400, easing = LinearEasing))
         } else { back.snapTo(0f); back.animateTo(1f, tween(620, easing = ExpoOut)) }
     }
+    // Preparing the panels takes long enough to drop frames, so it waits for the entrance to end.
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { snapshotFlow { clock.value >= 3.4f && m.apps.isNotEmpty() }.first { it }; ready = true }
     LaunchedEffect(active) {
         while (active) {
             now = LocalDateTime.now()
@@ -150,7 +160,7 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
     val covered by remember { derivedStateOf { drawer.p.value > 0f || history.value > 0f } }
     val resting by remember { derivedStateOf { !covered && settings.value == 0f } }
     /** Apps to rate and track films are on Home too, but nobody watches anything there. */
-    val watched = apps.filter { brandOf(it.pkg)?.diary != true }
+    val watched = remember(apps) { apps.filter { brandOf(it.pkg)?.diary != true } }
     val focus = apps.getOrNull(at.coerceIn(0, (apps.size - 1).coerceAtLeast(0)))
 
     fun open(a: AppEntry) {
@@ -184,12 +194,14 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
             Box(
                 whole.graphicsLayer {
                     val away = maxOf(drawer.p.value, zoom.value, history.value.coerceAtMost(1f))
-                    val z = 1 - .07f * drawer.p.value + .06f * zoom.value + .05f * (1 - back.value)
+                    val z = if (Ease.fades) 1f else 1 - .07f * drawer.p.value + .06f * zoom.value + .05f * (1 - back.value)
                     scaleX = z; scaleY = z; alpha = back.value
-                    translationY = -20.dp.toPx() * drawer.p.value
+                    translationY = if (Ease.fades) 0f else -20.dp.toPx() * drawer.p.value
+                    // Scaled as a picture: otherwise every letter is drawn again at each new size.
+                    compositingStrategy = if (z != 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     val r = (away * 16).roundToInt().dp.toPx()
                     renderEffect = if (r > 0f) BlurEffect(r, r) else null
-                }.padding(margin.width, margin.height),
+                }.padding(margin.width, margin.height).then(if (covered || m.welcoming) Modifier.clearAndSetSemantics { } else Modifier),
             ) {
                 val editing by animateFloatAsState(if (row.edit) 1f else 0f, tween(if (row.edit) 520 else 360, easing = ExpoOut), label = "edit")
                 Box(whole.graphicsLayer { alpha = 1 - settings.value.coerceIn(0f, 1f) }.padding(margin.width, margin.height)) {
@@ -217,7 +229,7 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
                 }
                 // Drawn after AppRow, which is as wide as the screen and would take its touches.
                 Rail(
-                    e, moment, m, act, settings.targetValue > 0f, { row.under(m.row) * (1 - settings.value.coerceIn(0f, 1f)) }, listOf(waves, cards), ::goHome,
+                    e, moment, m, act, settings.targetValue > 0f, { row.under(m.row) * (1 - settings.value.coerceIn(0f, 1f)) }, behind, ::goHome,
                     { show(settings, false); drawer.go(true) },
                 ) { show(settings, settings.value == 0f) }
             }
@@ -227,8 +239,8 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
                     .background(Color(0xFF04050B))
                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); drawer.go(false); show(history, false) } },
             )
-            HistoryPanel({ history.value }, watched, m.months.orEmpty(), m.days) { show(history, false) }
-            Drawer(m, drawer, { a, r -> act.launch(a, r) }, act.appInfo)
+            HistoryPanel({ history.value }, ready, watched, m.months.orEmpty(), m.days, now.toLocalDate()) { show(history, false) }
+            Drawer(m, drawer, ready, { a, r -> act.launch(a, r) }, act.appInfo)
             SettingsPanel({ settings.value }, m, permissions(m, act), { show(settings, false); act.leave() }, now, focus?.let(::toneOf), act) { show(settings, false) }
             AnimatedVisibility(m.welcoming, enter = EnterTransition.None, exit = fadeOut(tween(700)), label = "welcome") {
                 Welcome(m, now, focus?.let(::toneOf), act, permissions(m, act)) {
@@ -255,7 +267,7 @@ private fun BoxScope.Ask(shown: Boolean, title: String, why: String, close: () -
 ) {
     Box(Modifier.background(Color(0x9904050B)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); close() } }, Alignment.Center) {
         Column(
-            Modifier.animateEnterExit(scaleIn(spring(.8f, 320f), .9f), ExitTransition.None).width(860.dp)
+            Modifier.animateEnterExit(if (Ease.fades) EnterTransition.None else scaleIn(spring(.8f, 320f), .9f), ExitTransition.None).width(860.dp).semantics { paneTitle = title }
                 .clip(RoundedCornerShape(44.dp)).background(Color(0xFF1B1E33)).border(1.5.dp, Color(0x21FFFFFF), RoundedCornerShape(44.dp))
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }.padding(52.dp, 46.dp),
         ) {
@@ -274,8 +286,8 @@ private fun Curtain(l: Launching, p: () -> Float) {
     val to = brand?.to ?: lerp(l.app.tint, Color.Black, .45f)
     Box(
         // Stops touches here, or they would reach the Home hidden below.
-        Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.drawBehind {
-            val k = p()
+        Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.graphicsLayer { alpha = if (Ease.fades) p() else 1f }.drawBehind {
+            val k = if (Ease.fades) 1f else p()
             val ox = (size.width - 1920 * unit) / 2; val oy = (size.height - 1200 * unit) / 2
             val left = lerp(ox + l.from.left * unit, 0f, k); val top = lerp(oy + l.from.top * unit, 0f, k)
             val right = lerp(ox + l.from.right * unit, size.width, k); val bottom = lerp(oy + l.from.bottom * unit, size.height, k)
@@ -289,7 +301,7 @@ private fun Curtain(l: Launching, p: () -> Float) {
         Alignment.Center,
     ) {
         Box(Modifier.graphicsLayer {
-            val k = p()
+            val k = if (Ease.fades) 1f else p()
             translationX = (1 - k) * (l.from.left + 158 * l.from.width / CARD_W - 960) * unit
             translationY = (1 - k) * (l.from.center.y - 600) * unit
             val z = lerp(l.from.width / CARD_W, 1.7f, k); scaleX = z; scaleY = z

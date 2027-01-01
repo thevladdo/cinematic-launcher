@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -125,7 +126,7 @@ fun HoursPanel(
             if (it == Bottom.REEL) Reel(chart, total, before, any, open)
             else {
                 Number(month, total, before, any, e, Modifier.width(560.dp).then(open))
-                Column(Modifier.offset(600.dp).width(1076.dp)) {
+                Column(Modifier.offset(600.dp).width(1076.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
                     when (it) { Bottom.WAVE -> Wave(chart); Bottom.SEATS -> Seats(chart); else -> Days(chart) }
                     Dates(chart)
                     Legend(bands, e, Modifier.padding(top = 18.dp), Arrangement.spacedBy(30.dp))

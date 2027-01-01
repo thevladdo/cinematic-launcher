@@ -12,8 +12,8 @@ android {
         applicationId = "cinematic.launcher"
         minSdk = 33
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.1.3"
+        versionCode = 6
+        versionName = "1.1.4"
     }
     // Play Protect blocks any APK from a browser that declares an accessibility service, so only the gestures edition has it.
     // Both share the id and the key: each one installs over the other and keeps its data.

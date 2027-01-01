@@ -97,7 +97,7 @@ class LanguageTest {
         ui.setContent {
             BoxWithConstraints {
                 CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / 1920f, MAX_TEXT)) {
-                    Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, none, {}, none, none))
+                    Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, none, none, {}, none, none))
                 }
             }
         }
@@ -105,7 +105,7 @@ class LanguageTest {
         ui.onNodeWithContentDescription(s(R.string.next)).performClick(); look("languages of the app")
         ui.onNodeWithText(model.own.label()).performClick(); look("welcome")
         ui.onNodeWithText(s(R.string.welcome_start)).performClick()
-        for (l in Look.entries) {
+        for (l in Look.entries - Look.ACCESS) {
             look("welcome, $l")
             if (l == Look.BACKGROUND) {
                 ui.onNodeWithText(s(R.string.prism)).performClick(); look("background")
@@ -146,8 +146,11 @@ class LanguageTest {
         model.update = Update("1.10.12", "", "", "")
         for (u in Updating.entries) { model.updating = u; look("update, $u") }
         model.updating = Updating.FOUND; model.installer = true; look("update, allowed")
+        ui.onNodeWithText(s(Look.ACCESS.why)).performSemanticsAction(SemanticsActions.OnClick); look("accessibility")
+        for (part in listOf(R.string.access_text, R.string.access_contrast, R.string.access_motion)) { ui.onNodeWithText(s(part)).performSemanticsAction(SemanticsActions.OnClick); look("accessibility, ${s(part)}") }
+        ui.onNodeWithContentDescription(s(R.string.back)).performClick(); settle()
         model.newsFrom(Source.BOTH); settle()
-        ui.onNodeWithText(model.custom.label(ui.activity.resources.locale)).performClick(); look("languages")
+        ui.onNodeWithText(model.custom.label(ui.activity.resources.locale)).performSemanticsAction(SemanticsActions.OnClick); look("languages")
         assertTrue(ui.onAllNodesWithText(model.custom.label(ui.activity.resources.locale)).fetchSemanticsNodes().size == 2)
         val panel = ui.onNodeWithText(s(R.string.taste)).fetchSemanticsNode().boundsInRoot
         assertTrue("the settings go past the screen", panel.bottom < 1200 * ui.activity.resources.displayMetrics.widthPixels / 1920f)

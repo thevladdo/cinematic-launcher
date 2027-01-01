@@ -33,8 +33,8 @@ import cinematic.launcher.data.enc
 import cinematic.launcher.ui.Actions
 import cinematic.launcher.ui.Home
 
-/** Largest text scale the panels can hold. */
-const val MAX_TEXT = 1.12f
+/** Largest text scale the panels can hold. Android’s own curve applies: small text grows the most, headings hardly at all. */
+const val MAX_TEXT = 1.5f
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<Model>()
@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
             },
+            accessibility = { start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             appInfo = { details(it.pkg) }, ownInfo = { details(packageName) },
             leave = { model.leave(true); start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) },
         )
@@ -107,8 +108,8 @@ class MainActivity : ComponentActivity() {
                 val own = LocalDensity.current
                 val k = minOf(constraints.maxWidth / 1920f, constraints.maxHeight / 1200f).coerceAtLeast(.1f)
                 CompositionLocalProvider(
-                    // The canvas shrinks on small tablets, so text starts at the largest scale there.
-                    LocalDensity provides Density(k, own.fontScale.coerceIn(if (resources.configuration.smallestScreenWidthDp < 720) MAX_TEXT else 1f, MAX_TEXT)),
+                    // The canvas shrinks on small tablets, so text starts a little larger there.
+                    LocalDensity provides Density(k, maxOf(own.fontScale, model.size.scale).coerceIn(if (resources.configuration.smallestScreenWidthDp < 720) 1.12f else 1f, MAX_TEXT)),
                 ) { Home(model, active, arrivals, fromLock, homePresses, actions) }
             }
         }

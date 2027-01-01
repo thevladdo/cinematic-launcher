@@ -73,7 +73,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -106,7 +108,8 @@ fun SettingsPanel(
     fun back() { if (scene != null) scene = null else page = null }
     BackHandler(page != null) { back() }
     Box(Modifier.offset(150.dp).size(1770.dp, 1200.dp).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); close() } })
-    Column(Modifier.sheet(p, TransformOrigin(0f, .66f))) {
+    val name = stringResource(R.string.settings)
+    Column(Modifier.sheet(p, TransformOrigin(0f, .66f)).semantics { paneTitle = name }) {
         Row(Modifier.fillMaxWidth().padding(start = 64.dp, top = 24.dp, end = 32.dp, bottom = 20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             AnimatedContent(page, transitionSpec = { fadeIn(tween(320, 90)) togetherWith fadeOut(tween(160)) }, label = "title") { look ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +126,7 @@ fun SettingsPanel(
             page, Modifier.weight(1f),
             {
                 val way = if (targetState != null) 1 else -1
-                (fadeIn(tween(420, 90)) + slideInHorizontally(tween(620, 40, ExpoOut)) { it / 12 * way }) togetherWith
+                if (Ease.fades) FADE else (fadeIn(tween(420, 90)) + slideInHorizontally(tween(620, 40, ExpoOut)) { it / 12 * way }) togetherWith
                     (fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { -it / 16 * way })
             }, label = "page",
         ) { look ->
@@ -146,7 +149,7 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                         val still = remember { Entrance { 10f } }
                         Box(Modifier.size(176.dp, 110.dp).clip(RoundedCornerShape(20.dp)), Alignment.Center) {
                             Box(Modifier.requiredSize(1920.dp, 1200.dp).scale(176 / 1920f)) {
-                                Backdrop(m.scene, m.photo, m.fixed ?: Moment.at(now.hour), accent, false, still, { 0f }, { 0f })
+                                Backdrop(m.scene, m.photo, m.fixed ?: Moment.at(now.hour), accent, false, still, { 0f }, { 0f }, plain = true)
                             }
                         }
                         Titled(stringResource(R.string.background), stringResource(m.scene.label), Modifier.weight(1f))
@@ -159,6 +162,12 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                             T(stringResource(chosen), 21.sp, color = Soft)
                             Glyph(Icons.NEXT, 26.dp, color = Dim)
                         }
+                    }
+                }
+                Section(stringResource(R.string.look_access)) {
+                    Row(Modifier.fillMaxWidth().press(depth = .98f) { open(Look.ACCESS) }, Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+                        T(stringResource(R.string.look_access_why), 21.sp, Modifier.weight(1f), Dim, lines = 3, lineHeight = 28.sp)
+                        Glyph(Icons.NEXT, 26.dp, color = Dim)
                     }
                 }
                 Section(stringResource(R.string.permissions)) {
@@ -196,7 +205,7 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                     Box {
                         Column(if (shown) Modifier else Modifier.alpha(.35f).clearAndSetSemantics { }, Arrangement.spacedBy(18.dp)) {
                             Group(stringResource(R.string.news_language)) {
-                                Choice(Modifier.width(480.dp), listOf(m.own.label(), stringResource(R.string.news_other), stringResource(R.string.news_both)), m.source.ordinal) { m.newsFrom(Source.entries[it]) }
+                                Choice(Modifier.width((480 * LocalDensity.current.fontScale.coerceAtMost(1.25f)).dp), listOf(m.own.label(), stringResource(R.string.news_other), stringResource(R.string.news_both)), m.source.ordinal) { m.newsFrom(Source.entries[it]) }
                             }
                             AnimatedVisibility(m.source != Source.OWN, label = "custom language") {
                                 Group(stringResource(R.string.news_custom)) {
@@ -205,7 +214,7 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                                         Modifier.onGloballyPositioned { field = it }.press { menu = true }.background(Color(0x1AFFFFFF), RoundedCornerShape(34.dp)).padding(30.dp, 19.dp),
                                         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
                                     ) {
-                                        T(m.custom.label(locale), 21.sp, weight = FontWeight.Medium)
+                                        T(m.custom.label(locale), 21.sp, Modifier.weight(1f, false), weight = FontWeight.Medium, fit = true)
                                         Glyph(Icons.NEXT, 22.dp, Modifier.graphicsLayer { rotationZ = turn }, Soft)
                                     }
                                 }
@@ -242,7 +251,7 @@ fun Section(title: String, detail: String? = null, content: @Composable ColumnSc
     Modifier.fillMaxWidth().background(CARD, RoundedCornerShape(32.dp)).padding(32.dp, 26.dp), Arrangement.spacedBy(18.dp),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        T(title, 29.sp, weight = FontWeight.Medium)
+        T(title, 29.sp, Modifier.semantics { heading() }, weight = FontWeight.Medium)
         if (detail != null) T(detail, 21.sp, color = Dim, lines = 2, lineHeight = 28.sp)
     }
     content()
@@ -252,9 +261,9 @@ fun Section(title: String, detail: String? = null, content: @Composable ColumnSc
 private fun Line() = Box(Modifier.fillMaxWidth().height(1.5.dp).background(Color(0x17FFFFFF)))
 
 @Composable
-private fun Titled(title: String, detail: String, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
+fun Titled(title: String, detail: String, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
     T(title, 24.sp, weight = FontWeight.Medium)
-    T(detail, 20.sp, color = Dim, lines = 3, lineHeight = 26.sp)
+    T(detail, 20.sp, color = Dim, lines = 6, lineHeight = 26.sp)
 }
 
 @Composable
@@ -312,7 +321,7 @@ private fun LanguageMenu(open: Boolean, field: LayoutCoordinates?, m: Model, loc
                         .background(if (on) Color(0x24FFFFFF) else Color.Transparent, RoundedCornerShape(24.dp)).padding(24.dp, 16.dp),
                     Arrangement.spacedBy(20.dp), Alignment.CenterVertically,
                 ) {
-                    T(l.label(locale), 22.sp, Modifier.weight(1f), weight = FontWeight.Medium)
+                    T(l.label(locale), 22.sp, Modifier.weight(1f), weight = FontWeight.Medium, lines = 2, lineHeight = 28.sp)
                     T(l.label(), 20.sp, color = Dim)
                 }
             }
@@ -321,7 +330,7 @@ private fun LanguageMenu(open: Boolean, field: LayoutCoordinates?, m: Model, loc
 }
 
 @Composable
-private fun Group(title: String, detail: String? = null, control: @Composable () -> Unit = {}) =
+fun Group(title: String, detail: String? = null, control: @Composable () -> Unit = {}) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
             T(title, 22.sp, color = Soft, weight = FontWeight.Medium)
@@ -352,7 +361,7 @@ fun Choice(modifier: Modifier, options: List<String>, chosen: Int, pick: (Int) -
     ) {
         options.forEachIndexed { i, text ->
             Box(Modifier.weight(1f).press { pick(i) }.semantics { selected = i == chosen }.padding(vertical = 15.dp), Alignment.Center) {
-                T(text, 21.sp, weight = FontWeight.Medium)
+                T(text, 21.sp, Modifier.padding(horizontal = 6.dp), weight = FontWeight.Medium, fit = true)
             }
         }
     }

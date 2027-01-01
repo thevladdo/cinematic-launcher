@@ -8,6 +8,8 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -22,10 +24,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -35,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -48,14 +57,17 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cinematic.launcher.R
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 // Every size is in units of a 1920x1200 canvas. MainActivity sets the density that fits it to the screen.
@@ -63,9 +75,9 @@ import kotlinx.coroutines.withContext
 val ExpoOut: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 val PowerInOut: Easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 
-val Ink = Color(0xFFF5F6FB)
-val Soft = Color(0xFFE4E8F5)
-val Dim = Color(0xFFB0B6CE)
+val Ink get() = if (Ease.light) Color.White else Color(0xFFF5F6FB)
+val Soft get() = if (Ease.light) Color(0xFFF5F6FB) else Color(0xFFE4E8F5)
+val Dim get() = if (Ease.light) Color(0xFFDDE1F0) else Color(0xFFB0B6CE)
 val Paper = Color(0xFF11131F)
 
 @OptIn(ExperimentalTextApi::class)
@@ -76,11 +88,20 @@ private val Hanken = FontFamily(listOf(300, 400, 500, 600).map {
 @Composable
 fun T(
     text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = Ink, weight: FontWeight = FontWeight.Normal,
-    lines: Int = 1, lineHeight: TextUnit = TextUnit.Unspecified, spacing: TextUnit = TextUnit.Unspecified,
+    lines: Int = 1, lineHeight: TextUnit = TextUnit.Unspecified, spacing: TextUnit = TextUnit.Unspecified, fit: Boolean = false,
 ) = BasicText(
-    text, modifier, style(size, color, weight).copy(lineHeight = lineHeight, letterSpacing = spacing),
+    // In em, or the curve that enlarges the small sizes more would squeeze the lines together.
+    text, modifier, style(size, color, weight).copy(lineHeight = if (lineHeight.isSp) (lineHeight.value / size.value).em else lineHeight, letterSpacing = spacing),
     maxLines = lines, overflow = TextOverflow.Ellipsis,
+    autoSize = if (fit && LocalDensity.current.fontScale > 1f) TextAutoSize.StepBased(size * .6f, size) else null,
 )
+
+/** Keeps the text from growing past [scale] where there is no room around it. */
+@Composable
+fun Tight(scale: Float, content: @Composable () -> Unit) {
+    val own = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(own.density, own.fontScale.coerceAtMost(scale)), content)
+}
 
 /** How far the screen goes past the 1920 x 1200 canvas on each side. It is zero both ways only at 16:10. */
 @Composable
@@ -103,6 +124,7 @@ class Entrance(private val seconds: () -> Float) {
 fun Modifier.enter(e: Entrance, start: Float, dur: Float, dx: Dp = 0.dp, dy: Dp = 0.dp, from: Float = 1f) = graphicsLayer {
     val p = e.p(start, dur)
     alpha = p
+    if (Ease.fades) return@graphicsLayer
     translationX = (1 - p) * dx.toPx()
     translationY = (1 - p) * dy.toPx()
     scaleX = from + (1 - from) * p
@@ -124,15 +146,32 @@ fun Rolling(text: String, styles: (Char) -> TextStyle, modifier: Modifier = Modi
             Box(Modifier.clipToBounds()) {
                 AnimatedContent(
                     ch, label = "digit",
-                    modifier = Modifier.graphicsLayer { if (e != null) translationY = (1 - e.p(start + i * 0.05f, 0.95f)) * size.height },
+                    modifier = Modifier.graphicsLayer { if (e != null) { val p = e.p(start + i * 0.05f, 0.95f); if (Ease.fades) alpha = p else translationY = (1 - p) * size.height } },
                     transitionSpec = {
-                        (slideInVertically(tween(620, 40 + i * 35, ExpoOut)) { it } togetherWith
+                        if (Ease.fades) FADE else (slideInVertically(tween(620, 40 + i * 35, ExpoOut)) { it } togetherWith
                             slideOutVertically(tween(300, i * 22, CubicBezierEasing(0.5f, 0f, 0.75f, 0f))) { -it }) using SizeTransform(clip = false)
                     },
                 ) { c -> BasicText(c.toString(), style = styles(c).copy(lineHeightStyle = height)) }
             }
         }
     }
+}
+
+/** Takes the place of slides and zooms when only fades are wanted. */
+val FADE = fadeIn(tween(320, 90)) togetherWith fadeOut(tween(200))
+
+/** Holds a closed panel composed and measured, so the tap that opens it only has to draw it. */
+@Composable
+fun Kept(shown: Boolean, content: @Composable () -> Unit) = Layout(content, if (shown) Modifier else Modifier.clearAndSetSemantics { }) { parts, c ->
+    val all = parts.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+    layout(c.maxWidth, c.maxHeight) { if (shown) all.forEach { it.place(0, 0) } }
+}
+
+/** For panels inside [Kept]. Takes [shown] as a function, because a parameter would compose the whole panel again on the tap. */
+@Composable
+fun OnShown(shown: () -> Boolean, run: suspend (Boolean) -> Unit) {
+    val latest by rememberUpdatedState(run)
+    LaunchedEffect(Unit) { snapshotFlow(shown).collectLatest { latest(it) } }
 }
 
 /** [cover] is the space the picture fills. A file with more pixels than that is read at a half, a quarter and so on. */
@@ -149,7 +188,7 @@ fun rememberImage(file: File?, cover: DpSize? = null): ImageBitmap? {
                     o.inJustDecodeBounds = false
                     o.inSampleSize = minOf(o.outWidth / cover.width.toPx(), o.outHeight / cover.height.toPx()).toInt()
                 }
-                BitmapFactory.decodeFile(it.path, o)?.asImageBitmap()
+                BitmapFactory.decodeFile(it.path, o)?.asImageBitmap()?.apply { prepareToDraw() }
             }
         }
     }

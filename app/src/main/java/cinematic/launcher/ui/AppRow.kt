@@ -188,7 +188,7 @@ fun AppRow(m: Model, s: RowState, e: Entrance, live: Boolean, open: (AppEntry) -
                         transformOrigin = TransformOrigin(0f, .5f)
                         scaleX = SMALL + (1 - SMALL) * near
                         scaleY = scaleX
-                        translationX = (slot(d) + (if (held) s.lift.value else 0f) + (1 - p) * (620 + i * 110)).dp.toPx()
+                        translationX = (slot(d) + (if (held) s.lift.value else 0f) + if (Ease.fades) 0f else (1 - p) * (620 + i * 110)).dp.toPx()
                         alpha = p
                         // Without an offscreen buffer the glow, which spills out of the card, is not clipped while fading.
                         compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -324,16 +324,17 @@ private fun Scene(m: Model, brand: Brand, live: Boolean, near: () -> Float, d: (
     val files = brand.scenes.map(m.art::file).filter { m.ready[it] == true }
     if (files.isEmpty()) return
     var i by remember { mutableIntStateOf((System.currentTimeMillis() / 3_600_000 % 97).toInt()) }
-    LaunchedEffect(live, files.size) { while (live && files.size > 1) { delay(12_000); i++ } }
+    val still = Ease.still
+    LaunchedEffect(live, still, files.size) { while (live && !still && files.size > 1) { delay(12_000); i++ } }
     val img = rememberImage(files[i % files.size], PICTURE) ?: return
     Crossfade(img, Modifier.fillMaxSize(), tween(1100, easing = PowerInOut), label = "scene") {
         Box(Modifier.fillMaxSize().fadeLeft()) {
             Image(
                 it, null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
-                    val z = 1.16f - .1f * near()
+                    val z = if (Ease.fades) 1.06f else 1.16f - .1f * near()
                     scaleX = z; scaleY = z
-                    translationX = -d().coerceIn(-1f, 1f) * 14.dp.toPx()
+                    if (!Ease.fades) translationX = -d().coerceIn(-1f, 1f) * 14.dp.toPx()
                 },
             )
         }

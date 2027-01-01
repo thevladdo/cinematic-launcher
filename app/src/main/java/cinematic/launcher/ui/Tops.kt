@@ -53,6 +53,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cinematic.launcher.Model
 import cinematic.launcher.R
@@ -166,7 +167,7 @@ private fun Sentence(m: Model, now: LocalDateTime, e: Entrance, act: Actions) {
         if (length == 0) append(res.getString(R.string.line_empty))
     }
     val chips = listOfNotNull(out, next).mapNotNull(::still).associate { f ->
-        f.path to InlineTextContent(Placeholder(96.sp, 46.sp, PlaceholderVerticalAlign.TextCenter)) {
+        f.path to InlineTextContent(Placeholder((96 / 37f).em, (46 / 37f).em, PlaceholderVerticalAlign.TextCenter)) {
             rememberImage(f, DpSize(96.dp, 46.dp))?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.3f)) }
         }
     }
