@@ -3,6 +3,7 @@ package cinematic.launcher.ui
 import android.graphics.Bitmap
 import android.graphics.Color as AColor
 import android.graphics.RuntimeShader
+import android.os.PowerManager
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
 import cinematic.launcher.R
@@ -45,7 +47,6 @@ import java.io.File
 import kotlin.random.Random
 import kotlinx.coroutines.currentCoroutineContext
 
-/** The light of a part of the day: a clear morning, a sunset, the blue hour and a night with the lights off. */
 enum class Moment(val label: Int, val greeting: Int, val sky: Long, val ground: Long, val tone: Long, val deep: Long, val glow: Long, val bright: Float) {
     MORNING(R.string.in_the_morning, R.string.morning, 0xFF3F8FEA, 0xFF9ADBF2, 0xFFFFB27A, 0xFF6BB4FF, 0xFFFFF0C2, .78f),
     AFTERNOON(R.string.in_the_afternoon, R.string.afternoon, 0xFF2C1140, 0xFF9A3F22, 0xFFFF7A3C, 0xFFD0306A, 0xFFFFBE5C, .45f),
@@ -98,10 +99,6 @@ private fun Color.dimmedTo(like: Color): Color {
     return if (k >= 1) this else Color(red * k, green * k, blue * k)
 }
 
-/**
- * [accent] is the colour of the app in front, null when the row is empty. The background drifts while [live]. The brighter it
- * is, the darker the veil on top, deepest where the text is.
- */
 @Composable
 fun Backdrop(scene: Scene, photo: File?, m: Moment, accent: Color?, live: Boolean, e: Entrance, scroll: () -> Float, drawer: () -> Float, pace: Int = 2600) {
     val slow = tween<Color>(pace, easing = PowerInOut)
@@ -111,14 +108,15 @@ fun Backdrop(scene: Scene, photo: File?, m: Moment, accent: Color?, live: Boolea
     val light = remember { Light(c, tone, air) }
     val time = remember { mutableFloatStateOf(4f) }
     val moving = live && scene.code != null
+    val power = LocalContext.current.getSystemService(PowerManager::class.java)
     LaunchedEffect(moving) {
         // Zero means the user turned animations off in Android's settings.
         if (!moving || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
         var before = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }
-            // The drift is slow: thirty frames a second look the same and cost the battery less.
-            if (now - before < 32_000_000L) continue
+            // Sixty frames a second, or thirty with the battery saver on. The drift is too slow for 120 to look any better.
+            if (now - before < if (power.isPowerSaveMode) 30_000_000L else 10_000_000L) continue
             time.floatValue += ((now - before) / 1e9f).coerceAtMost(.1f)
             before = now
         }
@@ -161,7 +159,6 @@ private fun Painted(code: String, l: Light, time: State<Float>, e: Entrance, scr
         },
         Alignment.Center,
     ) {
-        // Fills the screen without distortion, 16:10 or not.
         val cover = maxOf(maxWidth / 720.dp, maxHeight / 450.dp) * 1.02f
         Canvas(
             Modifier.requiredSize(720.dp, 450.dp).graphicsLayer {

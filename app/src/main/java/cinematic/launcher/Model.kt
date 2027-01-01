@@ -79,7 +79,6 @@ import kotlinx.coroutines.withContext
 
 class AppEntry(val pkg: String, val component: ComponentName, val label: String, val icon: ImageBitmap, val tint: Color)
 
-/** Language of the texts: the tablet’s if there is a translation, otherwise English. */
 val Resources.locale: Locale get() {
     val lang = getString(R.string.language)
     val tablet = configuration.locales
@@ -94,7 +93,6 @@ fun duration(ms: Long): String {
     return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
 }
 
-/** Where an update is. Downloading lasts until Android takes over. */
 enum class Updating(val busy: Boolean = false) { IDLE, CHECKING(true), LATEST, FOUND, DOWNLOADING(true), LOST, REFUSED }
 
 /** Preference shared with [HomeRedirectService]. */
@@ -117,17 +115,14 @@ class Model(app: Application) : AndroidViewModel(app) {
     val row = mutableStateListOf<String>()
     /** Milliseconds by month and package. Null without usage access. */
     var months by mutableStateOf<Map<YearMonth, Map<String, Long>>?>(emptyMap()); internal set
-    /** Milliseconds by day and package. */
     var days by mutableStateOf<Map<LocalDate, Map<String, Long>>>(emptyMap()); internal set
     var news by mutableStateOf<List<News>>(emptyList()); internal set
     val ready = mutableStateMapOf<File, Boolean>()
     var weather by mutableStateOf<Weather?>(null); internal set
     var located by mutableStateOf(false); internal set
     private var service by mutableStateOf(serviceOn())
-    /** The accessibility service is on and allowed to open Cinematic. */
     val redirecting get() = service && !left
 
-    /** The user went back to the other launcher. Opening Cinematic again asks which one to use. */
     var left by mutableStateOf(prefs.getBoolean(LEFT, false)); private set
     /** The question is on screen. Only with the accessibility service on, otherwise Android asks it. */
     var asking by mutableStateOf(false)
@@ -140,12 +135,10 @@ class Model(app: Application) : AndroidViewModel(app) {
     var scene by mutableStateOf(saved("scene", Scene.PRISM)); private set
     /** The light that stays all day, null when it follows the hour. */
     var fixed by mutableStateOf(Moment.entries.find { it.name == prefs.getString("moment", null) }); private set
-    /** The picture behind [Scene.PHOTO]. */
     var photo by mutableStateOf(prefs.getString("photo", null)?.let { File(app.filesDir, it) }); private set
     var top by mutableStateOf(saved("top", Top.LINE)); private set
     var bottom by mutableStateOf(saved("bottom", Bottom.SEATS)); private set
     var shelves by mutableStateOf(saved("shelves", Shelves.CINEMA)); private set
-    /** The first start is still choosing how the Home looks. */
     var welcoming by mutableStateOf(!prefs.getBoolean("welcomed", false)); internal set
     /** Where the first start is. Saved because Android starts Cinematic again when it becomes the default Home. */
     var step by mutableStateOf(prefs.getInt("step", GREETING)); private set
@@ -157,16 +150,12 @@ class Model(app: Application) : AndroidViewModel(app) {
     private val subjects get() = if (top == Top.PANELS) topics else setOf(Topic.CINEMA)
 
     private var locale by mutableStateOf(app.resources.locale)
-    /** First news language. It follows the language of the app. */
     val own get() = Lang.of(locale)
     private var chosen by mutableStateOf(Lang.entries.find { it.name == prefs.getString("custom", null) } ?: Lang.RO)
-    /** Second news language, always different from [own]. */
     val custom get() = if (chosen != own) chosen else listOf(Lang.RO, Lang.EN).first { it != own }
     var source by mutableStateOf(Source.entries.find { it.name == prefs.getString("source", null) } ?: Source.OWN); private set
-    /** The other tops only talk about cinema, in the language of the app. */
     val editions get() = when (if (top == Top.PANELS) source else Source.OWN) { Source.OWN -> listOf(own); Source.CUSTOM -> listOf(custom); Source.BOTH -> listOf(own, custom) }.map { Edition(it, locale) }
 
-    /** On Xiaomi tablets HyperOS turns off its gestures for any other Home. */
     val xiaomi = app.packageManager.queryIntentActivities(home, PackageManager.ResolveInfoFlags.of(0)).any { it.activityInfo.packageName in XIAOMI }
     /** The gestures edition on a Xiaomi tablet can also open on top of the stock Home instead of replacing it. */
     val gestures = xiaomi && app.packageManager.queryIntentServices(
@@ -177,20 +166,15 @@ class Model(app: Application) : AndroidViewModel(app) {
     private val tasteFile = File(app.noBackupFilesDir, "taste.json")
     var taste by mutableStateOf(Taste.load(tasteFile)); private set
 
-    /** The series to tell about: one already out and one on its way. */
     var releases by mutableStateOf<Pair<Release?, Release?>>(null to null); internal set
-    /** Services on this tablet. */
     private val channels get() = apps.mapNotNull { brandOf(it.pkg)?.channel }.toSet()
 
-    /** The weather was requested and there is still nothing to show. */
     var weatherLost by mutableStateOf(false); private set
 
     private val updates = Updates(app)
     val version get() = updates.installed
     var updating by mutableStateOf(Updating.IDLE); internal set
-    /** The newer version that the last check found. */
     var update by mutableStateOf<Update?>(null); internal set
-    /** Android lets Cinematic install its own updates. */
     var installer by mutableStateOf(false); internal set
     /** The user is on the page of that permission, and the update goes on when they come back. */
     private var allowing = false
@@ -299,7 +283,6 @@ class Model(app: Application) : AndroidViewModel(app) {
     private fun keep(key: String, value: Enum<*>?) = prefs.edit().putString(key, value?.name).apply()
     private inline fun <reified T : Enum<T>> saved(key: String, default: T) = enumValues<T>().find { it.name == prefs.getString(key, null) } ?: default
 
-    /** Copies the picture, since the original can be moved or deleted. */
     fun hang(picture: Uri) = quietly("photo") {
         val ctx = getApplication<Application>()
         // A new name each time, or the old picture would stay on screen.
@@ -564,7 +547,6 @@ class Model(app: Application) : AndroidViewModel(app) {
         if (artJob?.isActive == true) return
         artJob = quietly("art") {
             val home = row.mapNotNull(::brandOf)
-            // The other films apps only need a cover for the drawer.
             val drawer = apps.mapNotNull { brandOf(it.pkg) } - home.toSet()
             val scenes = home.flatMap { b -> b.scenes.map { it to b } } + drawer.flatMap { b -> (if (b.wall) b.scenes else b.scenes.take(1)).map { it to b } }
             for ((scene, width) in scenes.map { (s, b) -> s to if (b.wall) 240 else 1000 }) {

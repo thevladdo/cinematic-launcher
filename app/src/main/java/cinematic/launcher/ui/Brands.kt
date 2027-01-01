@@ -42,7 +42,6 @@ class Brand(
     val packages: List<String>, val scenes: List<String>, val color: Color, val from: Color, val to: Color,
     val captioned: Boolean = false, val diary: Boolean = false, val channel: String? = null, val logo: @Composable () -> Unit,
 ) {
-    /** The card shows many posters at once instead of one scene. */
     val wall get() = scenes === POSTERS
 }
 
@@ -94,7 +93,6 @@ private fun Name(text: String) = BasicText(
     maxLines = text.count { it == '\n' } + 1, softWrap = false, autoSize = TextAutoSize.StepBased(24.sp, 56.sp),
 )
 
-/** Series that people who love films keep talking about. */
 private val POSTERS = listOf(
     "548/1371406", "397/992910", "487/1219631", "504/1262352", "500/1252264", "506/1265637", "629/1574642", "490/1226764",
     "453/1134275", "504/1260189", "501/1253519", "564/1411764", "192/482341", "564/1411766", "536/1340287",
@@ -237,5 +235,4 @@ val brands = listOf(
 
 fun brandOf(pkg: String) = brands.firstOrNull { pkg in it.packages }
 
-/** The brand’s colour or, without one, the brightest in the icon. */
 fun toneOf(app: AppEntry) = brandOf(app.pkg)?.color ?: app.tint

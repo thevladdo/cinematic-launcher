@@ -5,10 +5,8 @@ import cinematic.launcher.data.highlights
 import cinematic.launcher.data.parseSchedule
 import cinematic.launcher.ui.brands
 import cinematic.launcher.ui.taken
-import cinematic.launcher.ui.veil
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,11 +42,6 @@ class ReleaseTest {
         assertEquals(listOf(0, 0, 0, 1), taken(listOf(3 * half, 2 * 60_000L, 0L), 6))
         assertEquals("a ten hour day needs seats of two hours", 5, taken(listOf(20 * half), 6).size)
         assertEquals(emptyList<Int>(), taken(listOf(40_000L), 6))
-    }
-
-    @Test fun theVeilGrowsWithTheBrightness() {
-        assertEquals(0f, veil(.1f), 0f)
-        assertTrue(veil(.6f) < veil(.8f)); assertTrue(veil(1f) >= .6f)
     }
 
     @Test fun anAppHasOnlyOneBrand() {

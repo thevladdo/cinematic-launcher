@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -89,7 +90,6 @@ private const val SMALL = 0.875f
 private const val GAP = 24f
 private const val STEP = CARD_W * SMALL + GAP
 
-/** Position of a card at distance [d] from the one in front. */
 private fun slot(d: Float) = when {
     d <= 0f -> X0 + d * STEP
     d < 1f -> X0 + d * (CARD_W + GAP)
@@ -280,7 +280,7 @@ private fun Card(
     Box(
         Modifier.fillMaxSize().graphicsLayer { scaleX = squeeze + up * .05f; scaleY = scaleX; translationY = -16.dp.toPx() * up }
             .drawBehind {
-                // Glow in the colour of the app. A gradient is cheaper than a blur on every frame.
+                // A gradient is cheaper than a blur on every frame.
                 val a = near() * lit()
                 val r = size.width * .7f
                 if (a > 0f) scale(1f, .68f) {
@@ -316,13 +316,16 @@ private fun Card(
     }
 }
 
+/** The space of a picture on a card, at its largest zoom. */
+private val PICTURE = DpSize((CARD_W - 176).dp, CARD_H.dp) * 1.16f
+
 @Composable
 private fun Scene(m: Model, brand: Brand, live: Boolean, near: () -> Float, d: () -> Float) {
     val files = brand.scenes.map(m.art::file).filter { m.ready[it] == true }
     if (files.isEmpty()) return
     var i by remember { mutableIntStateOf((System.currentTimeMillis() / 3_600_000 % 97).toInt()) }
     LaunchedEffect(live, files.size) { while (live && files.size > 1) { delay(12_000); i++ } }
-    val img = rememberImage(files[i % files.size]) ?: return
+    val img = rememberImage(files[i % files.size], PICTURE) ?: return
     Crossfade(img, Modifier.fillMaxSize(), tween(1100, easing = PowerInOut), label = "scene") {
         Box(Modifier.fillMaxSize().fadeLeft()) {
             Image(
@@ -337,7 +340,6 @@ private fun Scene(m: Model, brand: Brand, live: Boolean, near: () -> Float, d: (
     }
 }
 
-/** The front of a card: the pictures of the app with its logo or icon. */
 @Composable
 fun Face(m: Model, app: AppEntry, live: Boolean, modifier: Modifier, near: () -> Float = { 0f }, d: () -> Float = { 0f }) {
     val brand = brandOf(app.pkg)
@@ -346,7 +348,6 @@ fun Face(m: Model, app: AppEntry, live: Boolean, modifier: Modifier, near: () ->
     Box(modifier.background(Brush.linearGradient(fill))) {
         if (brand?.wall == true) Posters(m, brand) else if (brand != null) Scene(m, brand, live, near, d)
         Column(
-            // On the left only when there are pictures on the right.
             if (brand?.scenes?.isNotEmpty() == true) Modifier.padding(start = 38.dp).fillMaxHeight().width(240.dp) else Modifier.fillMaxSize(),
             Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
@@ -356,7 +357,6 @@ fun Face(m: Model, app: AppEntry, live: Boolean, modifier: Modifier, near: () ->
     }
 }
 
-/** Leaves room for the logo and lets the picture fade in from there. */
 private fun Modifier.fadeLeft() = padding(start = 176.dp)
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; clip = true }
     .drawWithContent {
@@ -364,7 +364,7 @@ private fun Modifier.fadeLeft() = padding(start = 176.dp)
         drawRect(Brush.horizontalGradient(.08f to Color.Transparent, .6f to Color.Black), blendMode = BlendMode.DstIn)
     }
 
-/** A slanted wall of posters. Each app starts from a different one, so two of them side by side do not look the same. */
+/** Each app starts from a different poster, so two of them side by side do not look the same. */
 @Composable
 private fun Posters(m: Model, brand: Brand) {
     val files = brand.scenes.map(m.art::file).filter { m.ready[it] == true }
@@ -374,7 +374,7 @@ private fun Posters(m: Model, brand: Brand) {
             repeat(3) { x ->
                 Column(Modifier.offset(y = (x * -46).dp), Arrangement.spacedBy(10.dp)) {
                     repeat(4) { y ->
-                        val img = rememberImage(files.getOrNull((from + x * 4 + y) % brand.scenes.size))
+                        val img = rememberImage(files.getOrNull((from + x * 4 + y) % brand.scenes.size), DpSize(110.dp, 160.dp))
                         Box(Modifier.size(110.dp, 160.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x14FFFFFF))) {
                             if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }

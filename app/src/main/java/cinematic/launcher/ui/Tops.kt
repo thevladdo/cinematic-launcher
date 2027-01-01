@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import cinematic.launcher.Model
 import cinematic.launcher.R
 import cinematic.launcher.data.Release
+import cinematic.launcher.data.aboutFilms
 import cinematic.launcher.data.ago
 import cinematic.launcher.data.describe
 import cinematic.launcher.locale
@@ -67,7 +68,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** The upper part of the Home. [margin] is how far the screen goes past the canvas on each side, for pictures that reach the edge. */
 @Composable
 fun Header(m: Model, now: LocalDateTime, e: Entrance, act: Actions, margin: DpSize = DpSize.Zero) =
     Crossfade(m.top, Modifier.fillMaxSize(), tween(420), label = "top") {
@@ -92,7 +92,6 @@ private fun day(now: LocalDateTime): String {
 @Composable
 private fun greeting(now: LocalDateTime) = stringResource(Moment.at(now.hour).greeting)
 
-/** “yesterday”, “today”, “tomorrow” or the name of the day, as they appear inside a sentence. */
 fun Resources.dayName(date: LocalDate, today: LocalDate): String {
     val near = RelativeDateTimeFormatter.getInstance(ULocale.forLocale(locale), null, RelativeDateTimeFormatter.Style.LONG, DisplayContext.CAPITALIZATION_NONE)
     return when (date.toEpochDay() - today.toEpochDay()) {
@@ -111,13 +110,11 @@ private fun outside(code: Int) = when (code) {
     in 61..67, in 80..82 -> R.string.out_rain; in 71..77, 85, 86 -> R.string.out_snow; in 95..99 -> R.string.out_storm; else -> null
 }
 
-/** A series opens in its app or, if it is not on the tablet, on its TVmaze page. */
 private fun Model.play(r: Release, act: Actions) {
     val app = apps.firstOrNull { brandOf(it.pkg)?.channel == r.channel }
     if (app != null) act.launch(app, null) else act.link(r.link)
 }
 
-/** Part of a sentence that stands out and can be tapped, with a small picture in front if there is one. */
 private class Word(val text: String, val picture: File? = null, val tap: (() -> Unit)? = null)
 
 /** Puts [words] in the place of %1$s, %2$s and so on. */
@@ -138,7 +135,6 @@ private fun AnnotatedString.Builder.say(template: String, vararg words: Word) {
 
 private const val LONGEST = 210
 
-/** A greeting, and what there is to know told in a few words. */
 @Composable
 private fun Sentence(m: Model, now: LocalDateTime, e: Entrance, act: Actions) {
     val res = LocalResources.current
@@ -163,7 +159,7 @@ private fun Sentence(m: Model, now: LocalDateTime, e: Entrance, act: Actions) {
             say(res.getText(how).toString(), Word(res.dayName(next.date, now.toLocalDate()).capital(locale)), Word(next.show, still(next)) { m.play(next, act) })
         }
         val room = LONGEST - length - 24
-        m.news.firstOrNull { it.title.length <= room }?.let { n ->
+        aboutFilms(m.news).firstOrNull { it.title.length <= room }?.let { n ->
             if (length > 0) append(" ")
             say(res.getText(R.string.line_news).toString(), Word(n.title) { m.read(n); act.link(n.link) })
         }
@@ -171,7 +167,7 @@ private fun Sentence(m: Model, now: LocalDateTime, e: Entrance, act: Actions) {
     }
     val chips = listOfNotNull(out, next).mapNotNull(::still).associate { f ->
         f.path to InlineTextContent(Placeholder(96.sp, 46.sp, PlaceholderVerticalAlign.TextCenter)) {
-            rememberImage(f)?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.3f)) }
+            rememberImage(f, DpSize(96.dp, 46.dp))?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.3f)) }
         }
     }
     T(greeting(now) + ".", 128.sp, Modifier.offset(194.dp, 78.dp).enter(e, .45f, 1.1f, dy = 40.dp), weight = FontWeight.Medium, lineHeight = 146.sp, spacing = (-5).sp)
@@ -187,12 +183,11 @@ private fun Sentence(m: Model, now: LocalDateTime, e: Entrance, act: Actions) {
     }
 }
 
-/** The series of the moment, as large as its picture. Without one, the first article about films takes its place. */
 @Composable
 private fun Poster(m: Model, now: LocalDateTime, e: Entrance, act: Actions, margin: DpSize) {
     val res = LocalResources.current
     val out = m.releases.first ?: m.releases.second
-    val news = m.news.firstOrNull { m.ready[it.image] == true } ?: m.news.firstOrNull()
+    val news = aboutFilms(m.news).let { films -> films.firstOrNull { m.ready[it.image] == true } ?: films.firstOrNull() }
     val file = if (out != null) out.picture?.let(m.stills::file) else news?.image?.takeIf { m.ready[it] == true }
     Crossfade(rememberImage(file?.takeIf(File::exists)), Modifier.fillMaxSize(), tween(900), label = "poster") { img ->
         if (img != null) Box(Modifier.fillMaxSize(), Alignment.TopEnd) {
@@ -231,7 +226,6 @@ private fun Poster(m: Model, now: LocalDateTime, e: Entrance, act: Actions, marg
     }
 }
 
-/** The hour with the news and the weather beside it. */
 @Composable
 private fun Panels(m: Model, now: LocalDateTime, e: Entrance, act: Actions) {
     Column(Modifier.offset(200.dp, 116.dp).width(440.dp)) {

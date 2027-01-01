@@ -10,6 +10,8 @@
     <string name="home">Acasă</string>
     <string name="weather">Vremea</string>
     <string name="all_apps">Toate aplicațiile</string>
+    <string name="battery">Baterie la %1$d%%</string>
+    <string name="battery_charging">Baterie la %1$d%%, se încarcă</string>
     <string name="settings">Setări</string>
     <string name="add_app">Adaugă</string>
     <string name="done">Gata</string>

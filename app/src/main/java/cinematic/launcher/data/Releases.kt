@@ -29,9 +29,7 @@ fun highlights(all: List<Release>, mine: Set<String>, today: LocalDate): Pair<Re
     return out to best(seen.filter { it.date > today && it.id != out?.id })
 }
 
-/** Series on streaming services, from the TVmaze schedule. */
 class ReleaseSource(private val file: File) {
-    /** The last download, if it is from [today]. */
     fun cached(today: LocalDate): List<Release>? = runCatching {
         val o = JSONObject(file.readText())
         if (o.getString("day") != today.toString()) return null

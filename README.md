@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.2-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.2">
+  <img src="https://img.shields.io/badge/version-1.1.3-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.3">
   <img src="https://img.shields.io/badge/Android-13%2B-27a9bd?style=flat-square&labelColor=11121c" alt="Android 13 or later">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1a7fdb?style=flat-square&labelColor=11121c" alt="Kotlin and Jetpack Compose">
 </p>
@@ -16,9 +16,9 @@
   <img src="docs/images/hero.webp" width="100%" alt="Three tablets with the three layouts of the Cinematic home screen. The one in front shows The Last of Us on the night version of the Prism background">
 </p>
 
-Cinematic replaces the tablet’s home screen. Your streaming apps sit in a row of large cards. Under them, a chart shows how long you used each one, day by day, for the current month. Above them you find what’s new: a series that just came out, the weather, the news about films.
+Cinematic is an Android tablet launcher built around films and series. Your streaming apps sit in a row of large cards. Under them, a chart shows how long you used each one this month, day by day. Above them you find what’s new: a series that just came out, the weather, the news about films.
 
-The first time you open it, Cinematic asks how you want the top, the bottom, the background and the app drawer to look. You can change all four in the settings.
+The first time you open it, you choose how the top, the bottom, the background and the app drawer look. All four stay in the settings.
 
 It also has:
 
@@ -26,6 +26,7 @@ It also has:
 - two app drawers, one with film and series apps first, the other in alphabetical order
 - a history of your viewing hours where each month is a cinema, with a seat for every half hour
 - cards designed for 82 film and series apps, including local services from Europe, the Americas, Australia and India
+- the battery level in the side bar
 - Google News in the app’s language, in one of 44 others, or in both
 - eight animated backgrounds that follow the time of day and the app at the front of the row, or a photo of yours
 - an interface in English, Italian, Romanian, French and Spanish
@@ -34,7 +35,7 @@ It also has:
 
 It runs on tablets with Android 13 or later, in landscape only, either way up.
 
-It was designed on a **Redmi Pad 2 Pro** (12.1", 2560×1600, 16:10). The 16:9, 3:2 and 4:3 formats have been checked on an emulator, not on real tablets.
+It was designed on a **Redmi Pad 2 Pro** (12.1", 2560×1600, 16:10). The 16:9, 3:2 and 4:3 formats have only been checked on an emulator: if something looks off on your tablet, open an [issue](https://github.com/thevladdo/cinematic-launcher/issues).
 
 ## Contents
 
@@ -61,11 +62,11 @@ From 1.1.2 on, Cinematic updates itself. Scroll down to **Updates** in the setti
 
 The first time, Android opens the page where you allow Cinematic to install apps. Turn it on and go back: the download starts on its own. Then Cinematic closes, and reopens if it’s your default Home. Some tablets may ask you to confirm each update.
 
-If you have 1.1.1 or an earlier version, install 1.1.2 by hand, over the one you have.
+If you have 1.1.1 or an earlier version, install the latest one by hand, over the one you have.
 
 ### Permissions
 
-They are all optional. Without one of them, you only lose the feature next to it.
+They’re all optional. If you say no to one, you only lose the feature next to it.
 
 | In the settings | What Android asks for | What it’s for |
 | --- | --- | --- |
@@ -103,7 +104,7 @@ adb install -r Cinematic-gestures.apk
 
 Then tap **HyperOS gestures** in Cinematic’s settings, open **Downloaded apps** and turn on **Cinematic: Home with gestures**. Leave Xiaomi’s launcher as the default.
 
-The two editions are the same app. Each one installs over the other and keeps your apps, hours and settings.
+The two editions are the same app. Each one installs over the other and keeps your apps, hours and settings, so you can switch whenever you want.
 
 ## User guide
 
@@ -140,7 +141,7 @@ Swipe to move along the row and tap a card to open its app. Cinematic has a card
 
 Any other app uses its icon and that icon’s brightest colour. On the card at the front, the picture changes every 12 seconds. YouTube and DAZN have no pictures.
 
-Hold a card to edit the row. You can drag cards to reorder them, take one off with the minus, or add more with **Add app**. Tap **Done** when you’re done.
+Hold a card to edit the row. You can drag cards to reorder them, take one off with the minus, or add more with **Add app**. Then tap **Done**.
 
 In the settings, **App order** can be **Manual** or **Automatic**. Automatic puts the apps you used most this month first.
 
@@ -168,7 +169,7 @@ In the history every month is a cinema. Each day is a column of seats, and half 
 
 Letterboxd, Trakt and the other apps to keep track of films aren’t counted.
 
-Cinematic counts the time an app is on screen, not whether something is playing. It only sees what you watch on this tablet.
+Cinematic counts the time an app is on screen, not whether something is playing, so browsing the catalogue counts too. It only sees what you watch on this tablet.
 
 Android keeps usage events for just a few days, so Cinematic saves the totals twice a day. The history starts when you turn on usage access, plus the few earlier days Android still remembers.
 
@@ -180,7 +181,7 @@ The **News and weather** layout holds 15 articles, three per page, and refreshes
 - **Custom language**: any of the 44 other languages Google News is published in. It appears when you pick **Custom** or **Both**, and starts on Romanian, or on English if the app is already in Romanian
 - **Topics**: up to nine, with **Film and series** already on in a new install. With none selected, you get the front page
 
-These choices need **News and weather** at the top. With the other two layouts they’re greyed out, and a button takes you to where you can change it. **Opening titles** and **Poster** only use news about films, in the app’s language.
+These choices need **News and weather** at the top. With the other two layouts they’re greyed out, and a button takes you to where you can change it. **Opening titles** and **Poster** only use news about films, in the app’s language, and skip TV listings, series and streaming.
 
 If Google News has an edition for your country in that language, you get that one. Otherwise you get the main edition for the language, such as the French one for French. In a few of the smaller editions some topics are empty.
 
@@ -214,6 +215,8 @@ You can also use a photo. It doesn’t move or change with the hour. The brighte
 
 The look, the permissions, the language and the updates are on the left, app order and news on the right. The side bar stays in sight, and its buttons still work.
 
+The ring under the gear is the battery. It’s white, turns amber as the charge drops and red from 15% down. A bolt means the tablet is charging.
+
 ### Going back to your launcher
 
 Tap **Back to your launcher** in the settings. Cinematic stops being the Home and the launcher you had before opens. If you have more than one, Android asks which.
@@ -230,9 +233,9 @@ The 12 or 24-hour clock and the temperature unit follow the tablet’s settings.
 
 Cinematic è un launcher Android per tablet, pensato per chi il tablet lo usa soprattutto per guardare film e serie. Funziona sui tablet con Android 13 o successivo, solo in orizzontale. È disegnato su un Redmi Pad 2 Pro.
 
-Nella home trovi le tue app in una riga di card e le ore di visione del mese giorno per giorno. In alto scegli cosa vedere: poche righe con meteo, serie appena uscite e notizie di cinema, la locandina della serie del momento, oppure Google News e le previsioni. Con uno swipe verso l’alto si apre l’elenco di tutte le app. Gli sfondi animati sono otto e cambiano con l’ora e con l’app in primo piano. Al loro posto puoi mettere una tua foto.
+Nella home trovi le tue app in una riga di card e le ore di visione del mese giorno per giorno. In alto scegli cosa vedere: poche righe con meteo, serie appena uscite e notizie di cinema, la locandina della serie del momento, oppure Google News e le previsioni. Con uno swipe verso l’alto si apre l’elenco di tutte le app. In fondo alla barra laterale c’è il livello della batteria. Gli sfondi animati sono otto e cambiano con l’ora e con l’app in primo piano. Al loro posto puoi mettere una tua foto.
 
-La prima volta che apri Cinematic puoi scegliere la lingua. Poi ti chiede come vuoi la parte alta, la parte bassa, lo sfondo e il cassetto delle app. Sono quattro scelte che ritrovi nelle impostazioni.
+La prima volta che apri Cinematic scegli la lingua, poi come vuoi la parte alta, la parte bassa, lo sfondo e il cassetto delle app. Ritrovi tutto nelle impostazioni.
 
 L’interfaccia segue la lingua del tablet, ma puoi sceglierne un’altra, all’inizio o dalle impostazioni, fra italiano, inglese, romeno, francese e spagnolo. Le notizie possono arrivare nella lingua dell’app, in un’altra a tua scelta fra 44 o in entrambe.
 
@@ -250,7 +253,7 @@ Puoi usarlo gratis per scopi personali e non commerciali, e modificarlo per te. 
 
 ## Privacy
 
-There is no account, no analytics and no server of its own. Viewing hours, settings and news preferences stay in the app’s storage on the tablet. If Android backup is on, it can include the hours, the settings and the background photo, but not the news preferences.
+There’s no account, no analytics and no server of ours. Viewing hours, settings and news preferences stay in the app’s storage on the tablet. If Android backup is on, it can include the hours, the settings and the background photo, but not the news preferences.
 
 If you use a photo as the background, Android only gives Cinematic the one you pick. The app keeps a copy in its own storage.
 

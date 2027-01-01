@@ -54,21 +54,17 @@ enum class Lang(val code: String, vararg val regions: String) {
     PA("pa", "IN"), RU("ru", "RU", "UA"), SR("sr", "RS"), SK("sk", "SK"), SL("sl", "SI"), SV("sv", "SE"), TA("ta", "IN"), TE("te", "IN"),
     TH("th", "TH"), TR("tr", "TR"), UK("uk", "UA"), VI("vi", "VN");
 
-    /** Name of the language, in the language of [reader] or in its own. */
     fun label(reader: Locale = Locale.forLanguageTag(code)): String =
         Locale.forLanguageTag(code).getDisplayName(reader).replaceFirstChar { it.titlecase(reader) }
 
     companion object {
-        /** Languages the app is translated into. */
         val APP = listOf(EN, IT, RO, FR, ES)
         fun of(l: Locale) = APP.find { it.code == l.language } ?: EN
     }
 }
 
-/** Where the news come from: the language of the app, the custom one or both. */
 enum class Source { OWN, CUSTOM, BOTH }
 
-/** An edition of Google News. [query] selects it in the address. */
 data class Edition(val lang: Lang, val region: String) {
     constructor(l: Lang, tablet: Locale) : this(l, tablet.country.takeIf { it in l.regions } ?: l.regions.first())
 
@@ -85,7 +81,21 @@ data class Edition(val lang: Lang, val region: String) {
     }
 }
 
-/** News in the panel, three per page. */
+private fun words(list: String) = Regex("(?<![\\p{L}\\d])($list)(?![\\p{L}\\d])", RegexOption.IGNORE_CASE)
+
+/** What is watched at home: listings of the evening, series and streaming, in the languages of the app. */
+private val HOME = words(
+    "tv|tele\\p{L}*|stasera|rai|streaming\\p{L}*|netflix|prime video|disney ?\\+|hbo|paramount ?\\+|youtube|dvd|blu-ray|digital\\p{L}*|" +
+        "series?|séries?|serial\\p{L}*|sitcom|episod\\p{L}*|épisodes?|iphone|android",
+)
+private val THEATRE = words(
+    "cinema\\p{L}*|cinéma\\p{L}*|cines?|cineast\\p{L}*|cartelera|taquill\\p{L}*|movies?|theaters?|theatres?|box[ -]office|sal[ae]|salles?|" +
+        "regist[ai]|réalisat\\p{L}*|regizor\\p{L}*|lungmetraj\\p{L}*|incass\\p{L}*|încasări\\p{L}*|director\\p{L}*|oscar\\p{L}*|biopic",
+)
+
+/** The articles about films in theatres, with the titles that say so first. The search by title also finds TV listings. */
+fun aboutFilms(news: List<News>): List<News> = news.filter { !HOME.containsMatchIn(it.title) }.sortedByDescending { THEATRE.containsMatchIn(it.title) }
+
 const val SHOWN = 15
 private const val MAX_FEEDS = 9
 

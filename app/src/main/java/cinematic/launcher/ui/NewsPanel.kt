@@ -60,7 +60,6 @@ fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit,
     if (pages.isEmpty()) T(stringResource(R.string.news_empty), 23.sp, Modifier.align(Alignment.Center), Soft)
     else {
         val pager = rememberPagerState { pages.size }
-        // New and better matching articles are on the first page.
         LaunchedEffect(m.news) { pager.scrollToPage(0) }
         HorizontalPager(pager, Modifier.offset(y = 90.dp).height(216.dp)) { i ->
             val p = pages[i]
@@ -104,7 +103,6 @@ fun NewsPanel(m: Model, e: Entrance, modifier: Modifier, link: (String) -> Unit,
     }
 }
 
-/** Until the picture is there, its space goes to the text. */
 @Composable
 private fun Photo(m: Model, n: News, modifier: Modifier, content: @Composable (ImageBitmap?) -> Unit) = Crossfade(
     rememberImage(n.image.takeIf { m.ready[it] == true }), modifier, tween(500), "photo",

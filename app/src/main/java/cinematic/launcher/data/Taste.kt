@@ -11,7 +11,6 @@ import org.json.JSONObject
 
 private val HALF_LIFE = Duration.ofDays(14).toMillis().toDouble()
 
-/** Words found everywhere, which say nothing about the subject of a title. */
 private val COMMON = """
     della delle dello degli dell nella nelle nello negli nell sulla sulle sullo sugli sull dalla dalle dallo dagli dall alla alle allo agli
     come dopo prima primo sono anche ancora contro senza sotto sopra verso perché quando quanto quanti quale quali questo questa questi queste

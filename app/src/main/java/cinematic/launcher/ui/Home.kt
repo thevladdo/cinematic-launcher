@@ -192,7 +192,6 @@ fun Home(m: Model, active: Boolean, arrivals: Int, fromLock: Boolean, homePresse
                 }.padding(margin.width, margin.height),
             ) {
                 val editing by animateFloatAsState(if (row.edit) 1f else 0f, tween(if (row.edit) 520 else 360, easing = ExpoOut), label = "edit")
-                // Settings take the place of the whole Home, apart from the rail.
                 Box(whole.graphicsLayer { alpha = 1 - settings.value.coerceIn(0f, 1f) }.padding(margin.width, margin.height)) {
                     Header(m, now, e, act, margin)
                     if (editing < 1f) HoursPanel(

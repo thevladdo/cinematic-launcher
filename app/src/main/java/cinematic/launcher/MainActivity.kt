@@ -46,7 +46,6 @@ class MainActivity : ComponentActivity() {
     private var unlockedAt = 0L
     private var askedAt = 0L
     private var stopped = false
-    /** What a trip to the settings was meant to turn on. */
     private var wanted: (() -> Boolean)? = null
 
     private val screen = object : BroadcastReceiver() {

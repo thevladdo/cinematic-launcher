@@ -70,7 +70,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 
-/** The surface of the settings and of the history, which leaves only the rail in sight. */
 val SHEET = Color(0xFF0E1020)
 
 fun Modifier.sheet(p: () -> Float, origin: TransformOrigin) = offset(168.dp, 36.dp).size(1716.dp, 1128.dp).graphicsLayer {
@@ -83,7 +82,6 @@ private val BEND = 24.dp
 
 private fun YearMonth.name(locale: Locale) = label(locale) + if (year == YearMonth.now().year) "" else " $year"
 
-/** Every month is a cinema with a seat for each half hour. The one picked is on stage, the others wait below. */
 @Composable
 fun HistoryPanel(p: () -> Float, row: List<AppEntry>, months: Map<YearMonth, Map<String, Long>>, days: Map<LocalDate, Map<String, Long>>, close: () -> Unit) {
     val visible by remember { derivedStateOf { p() > 0f } }
@@ -168,7 +166,6 @@ fun HistoryPanel(p: () -> Float, row: List<AppEntry>, months: Map<YearMonth, Map
     }
 }
 
-/** The cinema screen, with the light it throws on the first rows. */
 @Composable
 private fun Screen(e: Entrance, modifier: Modifier) = Canvas(modifier) {
     val on = e.p(.2f, 1.4f)
@@ -182,7 +179,6 @@ private fun Screen(e: Entrance, modifier: Modifier) = Canvas(modifier) {
     drawPath(edge, Ink, .9f * on, Stroke(5.dp.toPx(), cap = StrokeCap.Round))
 }
 
-/** A cinema from far away: a dot per seat. */
 @Composable
 private fun Crowd(c: Chart, lit: Float) {
     val spots = remember(c.days, c.bands) { List(c.count) { d -> taken(c.bands.map { c.on(it, d + 1) }, ROWS) } }

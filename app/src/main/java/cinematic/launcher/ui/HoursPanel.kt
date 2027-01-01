@@ -74,10 +74,8 @@ fun Resources.phrase(id: Int, vararg words: String): String = euphonic(getString
 
 private fun Resources.euphonic(text: String) = if (getString(R.string.language) == "it") text.replace(Regex("\\b([Aa]) (?=a)"), "$1d ") else text
 
-/** How many seats were taken in a month. None and one are written in words. */
 fun Resources.seats(n: Int, month: String) = euphonic(if (n == 0) getString(R.string.seats_none, month) else getQuantityString(R.plurals.seats, n, n, month))
 
-/** Hours and minutes in full, such as “41 hours, 25 minutes”. */
 fun Resources.spell(ms: Long): String {
     val m = ms / 60_000
     val parts = listOfNotNull(Measure(m / 60, MeasureUnit.HOUR).takeIf { m >= 60 }, Measure(m % 60, MeasureUnit.MINUTE).takeIf { m % 60 > 0 || m < 60 })
@@ -98,7 +96,6 @@ fun BigHours(ms: Long, modifier: Modifier, e: Entrance, start: Float) {
     Rolling(duration(ms), { if (it.isDigit()) digits else units }, modifier, e, start)
 }
 
-/** The lower part of the Home: how long films were watched this month, drawn in the way chosen in [look]. */
 @Composable
 fun HoursPanel(
     look: Bottom, row: List<AppEntry>, months: Map<YearMonth, Map<String, Long>>?, days: Map<LocalDate, Map<String, Long>>, focus: AppEntry?,
@@ -191,7 +188,6 @@ class Chart(
     val top = (1..count).maxOf(::of)
     fun grow(d: Int) = e.p(start + d * .018f, .8f)
 
-    /** Bands of the other apps fade while one of them is in front. */
     @Composable
     fun light() = bands.map { b ->
         animateFloatAsState(if (bands.none { focus in it.apps } || focus in b.apps) 1f else .5f, tween(400), label = "light")
@@ -217,7 +213,6 @@ fun Legend(bands: List<Band>, e: Entrance, modifier: Modifier, gap: Arrangement.
     }
 }
 
-/** A date each week and today, below the charts. */
 @Composable
 private fun Dates(c: Chart) = Row(Modifier.fillMaxWidth().padding(top = 10.dp).enter(c.e, c.start + .3f, .5f, dy = 0.dp).clearAndSetSemantics { }) {
     for (d in 1..c.count) Box(Modifier.weight(1f).wrapContentWidth(unbounded = true), Alignment.Center) { DateLabel(c, d) }
@@ -229,7 +224,6 @@ fun DateLabel(c: Chart, d: Int) {
     else if (d % 7 == 1 && (!c.current || abs(d - c.last) > 1)) T("$d", 20.sp, color = Soft)
 }
 
-/** One column per day of the month, stacked by app. */
 @Composable
 private fun Days(c: Chart) {
     val light = c.light()
@@ -258,7 +252,6 @@ private fun Days(c: Chart) {
 /** Seats for the time spent in an app on a day, half an hour each. Even a short episode takes one. */
 private fun seats(ms: Long, worth: Long = HALF_HOUR) = if (ms < 60_000) 0 else (ms.toFloat() / worth).roundToInt().coerceAtLeast(1)
 
-/** Seats taken in a month. */
 fun Chart.seats() = (1..count).sumOf { d -> bands.sumOf { seats(on(it, d)) } }
 
 /** Colours of the seats taken on a day, from the lowest. If the day does not fit in [rows], only its own seats are worth more. */
@@ -272,10 +265,6 @@ private fun seat(w: Float, h: Float) = Path().apply {
     addRoundRect(RoundRect(0f, 0f, w, h, back, back, foot, foot))
 }
 
-/**
- * The month as a cinema: a column of seats per day, taken from the front row up. With [bend] the rows curve around the screen
- * as in a real one.
- */
 @Composable
 fun Seats(c: Chart, rows: Int = 6, tall: Dp = 25.dp, gap: Dp = 6.dp, bend: Dp = 0.dp) {
     val light = c.light()
@@ -302,7 +291,6 @@ fun Seats(c: Chart, rows: Int = 6, tall: Dp = 25.dp, gap: Dp = 6.dp, bend: Dp = 
     }
 }
 
-/** The hours flow from one day to the next, one band of colour per app. */
 @Composable
 private fun Wave(c: Chart) {
     val light = c.light()
@@ -347,7 +335,6 @@ private fun Wave(c: Chart) {
     }
 }
 
-/** The days as frames around a reel, with the month in words beside it. */
 @Composable
 private fun Reel(c: Chart, total: Long, before: Long, any: Boolean, open: Modifier) {
     val res = LocalResources.current

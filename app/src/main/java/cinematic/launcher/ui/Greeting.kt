@@ -40,7 +40,6 @@ import cinematic.launcher.data.Lang
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** The greeting in every language of the app, one after the other, starting from the one of the tablet. A tap goes on. */
 @Composable
 fun Greeting(own: Lang, next: () -> Unit) = Box(Modifier.fillMaxSize().press(stringResource(R.string.next), 1f, next), Alignment.Center) {
     val context = LocalContext.current
@@ -68,7 +67,6 @@ fun Greeting(own: Lang, next: () -> Unit) = Box(Modifier.fillMaxSize().press(str
             T(
                 c.toString(),
                 Modifier.graphicsLayer {
-                    // Each letter comes into focus a little after the one before, and leaves in the same order.
                     val wait = .5f * i / word.length
                     val focus = ExpoOut.transform(((sharp.value - wait) * 2).coerceIn(0f, 1f))
                     val gone = PowerInOut.transform(((sharp.value - 1 - wait) * 2).coerceIn(0f, 1f))
@@ -91,7 +89,6 @@ fun Greeting(own: Lang, next: () -> Unit) = Box(Modifier.fillMaxSize().press(str
 @Composable
 private fun T(letter: String, modifier: Modifier) = T(letter, 330.sp, modifier, weight = FontWeight.Medium, lineHeight = 400.sp, spacing = (-12).sp)
 
-/** The languages of the app, each in its own words, so that nobody has to read the wrong one to find theirs. */
 @Composable
 fun Languages(own: Lang, e: Entrance, pick: (Lang) -> Unit) = Box(Modifier.fillMaxSize(), Alignment.CenterStart) {
     Column(Modifier.padding(start = 180.dp), Arrangement.spacedBy(6.dp)) {

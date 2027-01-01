@@ -4,6 +4,7 @@ import cinematic.launcher.data.News
 import cinematic.launcher.data.SHOWN
 import cinematic.launcher.data.Taste
 import cinematic.launcher.data.Topic
+import cinematic.launcher.data.aboutFilms
 import cinematic.launcher.data.choose
 import cinematic.launcher.data.keywords
 import java.io.File
@@ -73,5 +74,17 @@ class TasteTest {
     @Test fun fewNewsAreAllShownOnce() {
         val two = listOf(news("Only one"), news("Only two"))
         assertEquals(two, choose(two, two + two, Taste(), now))
+    }
+
+    @Test fun talkAboutFilmsLeavesTelevisionOut() {
+        fun about(vararg titles: String) = aboutFilms(titles.map { News(it, "Source", "https://example.com", Instant.now(), File("none")) }).map { it.title }
+        assertEquals(
+            listOf("16 film da vedere al cinema a gennaio", "Werwulf non va per il sottile"),
+            about(
+                "Stasera in TV: i film da non perdere di sabato 2 gennaio 2027", "Werwulf non va per il sottile",
+                "10 film in streaming da non perdere a gennaio", "Prime Video, tutte le nuove serie e i film in uscita", "16 film da vedere al cinema a gennaio",
+            ),
+        )
+        assertEquals(emptyList<String>(), about("„Ultima vară”, un nou serial turcesc", "“Sunny Dancer”, sur HBO Max : un joli film", "The MCU Movie Is a Streaming Hit"))
     }
 }

@@ -75,7 +75,6 @@ import java.time.YearMonth
 import kotlin.random.Random
 import kotlinx.coroutines.currentCoroutineContext
 
-/** What can be chosen about the look of the Home, in the settings and on the first start. */
 enum class Look(val label: Int, val why: Int) {
     TOP(R.string.look_top, R.string.look_top_why), BOTTOM(R.string.look_bottom, R.string.look_bottom_why),
     BACKGROUND(R.string.background, R.string.background_why), DRAWER(R.string.look_drawer, R.string.look_drawer_why)
@@ -83,7 +82,6 @@ enum class Look(val label: Int, val why: Int) {
 
 val CARD = Color(0xFF1B1E33)
 
-/** The choices about [look], with the Home beside them changing at once. [scene] is the background opened from the library. */
 @Composable
 fun Chooser(look: Look, m: Model, now: LocalDateTime, accent: Color?, act: Actions, scene: Scene?, show: (Scene?) -> Unit) {
     if (look == Look.BACKGROUND) return Library(m, now, accent, act, scene, show)
@@ -159,7 +157,6 @@ fun MiniHome(
     Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } })
 }
 
-/** Every background, and the one that was opened with the light it takes during the day. */
 @Composable
 private fun Library(m: Model, now: LocalDateTime, accent: Color?, act: Actions, scene: Scene?, show: (Scene?) -> Unit) {
     val known = remember { mutableStateOf(m.photo) }
@@ -218,7 +215,6 @@ private fun InUse(modifier: Modifier) = Row(modifier, Arrangement.spacedBy(10.dp
     Glyph(Icons.CHECK, 26.dp); T(stringResource(R.string.background_used), 22.sp, weight = FontWeight.Medium)
 }
 
-/** A background through the day. The hours go by until the slider is touched, and nothing changes on the Home until [done]. */
 @Composable
 private fun Daylight(s: Scene, m: Model, now: LocalDateTime, accent: Color?, act: Actions, done: () -> Unit) {
     var chosen by remember { mutableStateOf(m.fixed) }

@@ -10,6 +10,8 @@
     <string name="home">Inicio</string>
     <string name="weather">El tiempo</string>
     <string name="all_apps">Todas las apps</string>
+    <string name="battery">Batería al %1$d %%</string>
+    <string name="battery_charging">Batería al %1$d %%, cargando</string>
     <string name="settings">Ajustes</string>
     <string name="add_app">Añadir app</string>
     <string name="done">Listo</string>

@@ -95,7 +95,6 @@ import kotlinx.coroutines.launch
 
 class Setting(val title: String, val detail: String, val on: Boolean, val open: () -> Unit)
 
-/** Almost as large as the screen: it leaves the rail in sight, and the rail still works. The look is chosen on pages of its own. */
 @Composable
 fun SettingsPanel(
     p: () -> Float, m: Model, permissions: List<Setting>, leave: () -> Unit, now: LocalDateTime, accent: Color?, act: Actions, close: () -> Unit,
@@ -286,7 +285,6 @@ private fun Updates(m: Model, act: Actions) {
     }
 }
 
-/** Every news language, below [field]. */
 @Composable
 private fun LanguageMenu(open: Boolean, field: LayoutCoordinates?, m: Model, locale: Locale, close: () -> Unit) {
     val p = animateFloatAsState(if (open) 1f else 0f, if (open) spring(.8f, 420f) else spring(1f, 900f), label = "menu")
@@ -332,12 +330,10 @@ private fun Group(title: String, detail: String? = null, control: @Composable ()
         control()
     }
 
-/** One choice among a few, in a shared container. Topics are separate chips because they add up. */
 @Composable
 fun Choice(modifier: Modifier, options: List<String>, chosen: Int, pick: (Int) -> Unit) {
     val left = remember { Animatable(chosen.toFloat()) }
     val right = remember { Animatable(chosen.toFloat()) }
-    // The side that leads is quicker than the one that follows, so the pill stretches on the way.
     LaunchedEffect(chosen) {
         val forward = chosen > left.value
         launch { left.animateTo(chosen.toFloat(), spring(.86f, if (forward) 260f else 700f)) }

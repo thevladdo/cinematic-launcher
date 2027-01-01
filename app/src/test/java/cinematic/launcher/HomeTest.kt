@@ -2,8 +2,10 @@ package cinematic.launcher
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -21,7 +23,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -220,12 +221,19 @@ class HomeTest {
         ui.onNodeWithText("Add a photo").assertIsDisplayed()
     }
 
-    @Test fun theRailLightsWhereYouAre() {
-        ui.onNodeWithContentDescription("Home").assertIsSelected()
-        ui.onNodeWithContentDescription("Settings").assertIsNotSelected().performClick(); settle(); draw()
-        ui.onNodeWithContentDescription("Settings").assertIsSelected()
-        ui.onNodeWithContentDescription("Home").assertIsNotSelected().performClick(); settle(); draw()
-        ui.onNodeWithContentDescription("Home").assertIsSelected()
+    private fun battery(level: Int, plugged: Int = 0, present: Boolean = true) {
+        @Suppress("DEPRECATION")
+        ui.activity.sendStickyBroadcast(
+            Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, level).putExtra(BatteryManager.EXTRA_SCALE, 200)
+                .putExtra(BatteryManager.EXTRA_PLUGGED, plugged).putExtra(BatteryManager.EXTRA_PRESENT, present),
+        )
+        shadowOf(Looper.getMainLooper()).idle(); settle(); draw()
+    }
+
+    @Test fun theRingFollowsTheBattery() {
+        battery(84); ui.onNodeWithContentDescription("Battery at 42%").assertIsDisplayed()
+        battery(86, plugged = BatteryManager.BATTERY_PLUGGED_USB); ui.onNodeWithContentDescription("Battery at 43%, charging").assertIsDisplayed()
+        battery(0, present = false); ui.onNodeWithContentDescription("Battery at", substring = true).assertDoesNotExist()
     }
 
     @Test fun newsChoicesWaitForNewsAtTheTop() {
@@ -263,10 +271,6 @@ class HomeTest {
 
     @Test fun theFirstStartOpensOnTheLanguage() {
         model.welcoming = true; settle(4_000); draw()
-        val hellos = listOf("Hello.", "Ciao.", "Salut.", "Bonjour.", "Hola.")
-        val seen = HashSet<String>()
-        repeat(40) { settle(500); seen += hellos.filter { ui.onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() } }
-        assertEquals(hellos.toSet(), seen)
         ui.onNodeWithContentDescription("Next").performClick(); settle(); draw()
         ui.onNodeWithText("English").assertIsSelected()
         ui.onNodeWithText("Français").assertIsNotSelected().performClick(); settle(); draw()

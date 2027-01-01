@@ -47,12 +47,10 @@ import cinematic.launcher.Model
 import cinematic.launcher.R
 import java.time.LocalDateTime
 
-/** The pages before the numbered ones. */
 const val GREETING = -3
 private const val LANGUAGE = -2
 private const val START = -1
 
-/** The first start: the language, the four choices about the look, one at a time, then the permissions. All of them stay in the settings. */
 @Composable
 fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissions: List<Setting>, done: () -> Unit) {
     val last = Look.entries.size
@@ -93,7 +91,6 @@ fun Welcome(m: Model, now: LocalDateTime, accent: Color?, act: Actions, permissi
             }
             Box(Modifier.weight(1f))
             Pill(stringResource(R.string.back)) { back() }
-            // With a background open, the way on is to use it or to go back.
             if (scene == null) Pill(stringResource(if (step == last) R.string.done else R.string.next), solid = true) {
                 if (step == last) done() else m.goTo(step + 1)
             }

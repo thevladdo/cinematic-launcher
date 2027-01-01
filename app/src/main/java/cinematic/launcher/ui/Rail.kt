@@ -48,7 +48,6 @@ fun Modifier.capture(layer: GraphicsLayer) = drawWithContent {
     drawLayer(layer)
 }
 
-/** Draws a blurred copy of [behind] inside the rail. Radius, tint and border grow with [amount], from 0 to 1. */
 private fun Modifier.frosted(glass: GraphicsLayer, behind: List<GraphicsLayer>, x: Dp, y: Dp, amount: () -> Float) = drawBehind {
     val k = amount()
     if (k == 0f) return@drawBehind
@@ -74,36 +73,40 @@ private fun Modifier.frosted(glass: GraphicsLayer, behind: List<GraphicsLayer>, 
 private val RAIL_X = 46.dp
 private val RAIL_Y = 392.dp
 
-/** Lights the gear while [inSettings], the house otherwise. Clear while [under] is 0, then frosted. The layers in [behind] must cover the whole screen. */
+/** The layers in [behind] must cover the whole screen, or the frosted glass shows a gap. */
 @Composable
 fun Rail(
     e: Entrance, moment: Moment, m: Model, act: Actions, inSettings: Boolean, under: () -> Float, behind: List<GraphicsLayer>,
     home: () -> Unit, apps: () -> Unit, settings: () -> Unit,
-) = Column(
-    Modifier.offset(RAIL_X, RAIL_Y).size(84.dp, 1200.dp - RAIL_Y * 2)
-        .frosted(rememberGraphicsLayer(), behind, RAIL_X, RAIL_Y) { under() * e.p(.7f, .8f) },
-    Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
 ) {
-    val items = listOf(
-        Triple(stringResource(R.string.home), Icons.HOME, home),
-        Triple("Google News", Icons.NEWS, act.allNews),
-        Triple(stringResource(R.string.weather), Icons.CLOUD, { if (m.located) act.weather() else act.askLocation() }),
-        Triple(stringResource(R.string.all_apps), Icons.GRID, apps),
-        Triple(stringResource(R.string.settings), Icons.GEAR, settings),
-    )
-    items.forEachIndexed { i, (name, icon, run) ->
-        val on = icon == if (inSettings) Icons.GEAR else Icons.HOME
-        val lit by animateFloatAsState(if (on) 1f else 0f, label = "lit")
-        Box(
-            Modifier.enter(e, .7f + i * .06f, .8f, dx = (-60).dp, from = .7f).press(name, .88f, run)
-                .semantics { contentDescription = name; selected = on }.size(76.dp),
-            Alignment.Center,
-        ) {
+    val charge by rememberCharge()
+    Column(
+        Modifier.offset(RAIL_X, RAIL_Y).size(84.dp, 1200.dp - RAIL_Y * 2 + if (charge != null) 80.dp else 0.dp)
+            .frosted(rememberGraphicsLayer(), behind, RAIL_X, RAIL_Y) { under() * e.p(.7f, .8f) },
+        Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) {
+        val items = listOf(
+            Triple(stringResource(R.string.home), Icons.HOME, home),
+            Triple("Google News", Icons.NEWS, act.allNews),
+            Triple(stringResource(R.string.weather), Icons.CLOUD, { if (m.located) act.weather() else act.askLocation() }),
+            Triple(stringResource(R.string.all_apps), Icons.GRID, apps),
+            Triple(stringResource(R.string.settings), Icons.GEAR, settings),
+        )
+        items.forEachIndexed { i, (name, icon, run) ->
+            val on = icon == if (inSettings) Icons.GEAR else Icons.HOME
+            val lit by animateFloatAsState(if (on) 1f else 0f, label = "lit")
             Box(
-                Modifier.align(Alignment.CenterStart).graphicsLayer { alpha = lit; scaleY = lit }.size(4.dp, 26.dp)
-                    .background(lerp(Color(moment.tone), Color.White, .35f), RoundedCornerShape(2.dp)),
-            )
-            Glyph(icon, 32.dp, color = Ink.copy(alpha = .62f + .38f * lit), fill = on)
+                Modifier.enter(e, .7f + i * .06f, .8f, dx = (-60).dp, from = .7f).press(name, .88f, run)
+                    .semantics { contentDescription = name; selected = on }.size(76.dp),
+                Alignment.Center,
+            ) {
+                Box(
+                    Modifier.align(Alignment.CenterStart).graphicsLayer { alpha = lit; scaleY = lit }.size(4.dp, 26.dp)
+                        .background(lerp(Color(moment.tone), Color.White, .35f), RoundedCornerShape(2.dp)),
+                )
+                Glyph(icon, 32.dp, color = Ink.copy(alpha = .62f + .38f * lit), fill = on)
+            }
         }
+        charge?.let { Battery(it, Modifier.enter(e, 1f, .8f, dx = (-60).dp, from = .7f)) }
     }
 }

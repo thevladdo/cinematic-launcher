@@ -28,6 +28,7 @@ object Icons {
     const val SEARCH = "M17.5 11a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0zM16 16l4.5 4.5"
     const val NEXT = "M9 5l7 7-7 7"
     const val CHECK = "M5 12.5l4.5 4.5L19 7.5"
+    const val BOLT = "M13.5 2.5 5 13.5h6l-1 8 8.5-11h-6z"
     const val PLUS = "M12 5v14M5 12h14"
     const val PIN = "M12 22s7.5-6.8 7.5-12.3a7.5 7.5 0 0 0-15 0C4.5 15.2 12 22 12 22zM14.8 9.7a2.8 2.8 0 1 1-5.6 0a2.8 2.8 0 1 1 5.6 0z"
 }

@@ -29,7 +29,6 @@ fun describe(code: Int) = when (code) {
 class WeatherSource(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("weather", Context.MODE_PRIVATE)
 
-    /** The last download, if it is from today. */
     fun cached(): Weather? = runCatching {
         val json = prefs.getString("json", null) ?: return null
         if (JSONObject(json).getJSONObject("daily").getJSONArray("time").getString(0) != LocalDate.now().toString()) return null

@@ -2,7 +2,6 @@ package cinematic.launcher.ui
 
 import cinematic.launcher.R
 
-/** The parts of the Home that can be chosen, each with a name and a line about it. */
 enum class Top(val label: Int, val why: Int) {
     LINE(R.string.top_line, R.string.top_line_why), POSTER(R.string.top_poster, R.string.top_poster_why), PANELS(R.string.top_panels, R.string.top_panels_why)
 }

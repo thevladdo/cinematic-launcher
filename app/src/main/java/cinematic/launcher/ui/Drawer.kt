@@ -213,7 +213,6 @@ fun Drawer(m: Model, s: DrawerState, open: (AppEntry, Rect) -> Unit, info: (AppE
     }
 }
 
-/** Films and series on a shelf of covers, then everything else. A search mixes them again. */
 @Composable
 fun CinemaShelves(
     m: Model, shown: List<AppEntry>, sorted: Boolean, picking: Boolean, modifier: Modifier, tap: (AppEntry, Rect) -> Unit, hold: (AppEntry, Rect) -> Unit,
@@ -228,7 +227,6 @@ fun CinemaShelves(
         contentPadding = PaddingValues(56.dp, 20.dp, 56.dp, 60.dp), verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
         if (films.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "films") {
-            // The shelf reaches the edges of the sheet, so covers slide out of it.
             Column(Modifier.layout { it, c -> it.measure(c.copy(minWidth = c.maxWidth + 112.dp.roundToPx(), maxWidth = c.maxWidth + 112.dp.roundToPx())).run { layout(c.maxWidth, height) { place(-56.dp.roundToPx(), 0) } } }) {
                 T(stringResource(R.string.shelf_films), 28.sp, Modifier.padding(start = 72.dp, bottom = 20.dp).enter(e, 0f, .6f), weight = FontWeight.Medium)
                 LazyRow(contentPadding = PaddingValues(horizontal = 72.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -266,7 +264,6 @@ private fun Cover(m: Model, a: AppEntry, inRow: Boolean, modifier: Modifier, tap
 
 private const val LINES = 15
 
-/** An index as in a book. The letters on the left light up their apps, and a finger can slide over them. */
 @Composable
 fun ClassicIndex(m: Model, shown: List<AppEntry>, picking: Boolean, clear: () -> Unit, tap: (AppEntry, Rect) -> Unit, hold: (AppEntry, Rect) -> Unit) {
     val haptic = LocalHapticFeedback.current

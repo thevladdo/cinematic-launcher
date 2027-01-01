@@ -49,7 +49,6 @@ half4 main(float2 at) {
 }
 """
 
-/** Two bent sheets of light. The edge is sharp on one side and fades on the other, with the colours slightly split. */
 @Language("AGSL")
 const val PRISM = COMMON + """
 float bend(float2 p, float k) {
@@ -78,7 +77,6 @@ float3 paint(float2 uv, float2 p) {
 }
 """ + MAIN
 
-/** The rim of a planet lit from behind. */
 @Language("AGSL")
 const val HORIZON = COMMON + """
 float3 paint(float2 uv, float2 p) {
@@ -95,7 +93,6 @@ float3 paint(float2 uv, float2 p) {
 }
 """ + MAIN
 
-/** Slow clouds of colour, like light leaking on film. */
 @Language("AGSL")
 const val FILM = COMMON + """
 float swell(float2 p) { return 0.74 * noise(p) + 0.26 * noise(turn(p, 0.9) * 1.9 + 7.3); }
@@ -112,7 +109,6 @@ float3 paint(float2 uv, float2 p) {
 }
 """ + MAIN
 
-/** Hanging cloth with the light along its folds. */
 @Language("AGSL")
 const val SATIN = COMMON + """
 float pleat(float x) { return 0.5 + 0.5 * sin(x + 0.95 * sin(x + 0.6)); }
@@ -132,7 +128,6 @@ float3 paint(float2 uv, float2 p) {
 }
 """ + MAIN
 
-/** A low sun behind ribbed glass. Every rib bends the picture a little. */
 @Language("AGSL")
 const val REEDS = COMMON + """
 float3 scene(float2 p) {
@@ -162,7 +157,6 @@ float3 paint(float2 uv, float2 p) {
 }
 """ + MAIN
 
-/** The beam of a projector through the smoke of a cinema, with dust floating in it. */
 @Language("AGSL")
 const val PROJECTOR = COMMON + """
 float3 paint(float2 uv, float2 p) {
@@ -190,7 +184,6 @@ float3 paint(float2 uv, float2 p) {
 }
 """ + MAIN
 
-/** Curtains of northern light. The hem is bright and the light thins out as it rises, in fine rays. */
 @Language("AGSL")
 const val AURORA = COMMON + """
 float3 paint(float2 uv, float2 p) {
@@ -217,7 +210,6 @@ float3 paint(float2 uv, float2 p) {
 }
 """ + MAIN
 
-/** Rows of dunes with the sun low on one side. Each crest has a lit face and one in the shade. */
 @Language("AGSL")
 const val DUNES = COMMON + """
 float3 paint(float2 uv, float2 p) {
@@ -236,7 +228,6 @@ float3 paint(float2 uv, float2 p) {
         float top = mix(-0.08, 1.02, pow(k, 0.9)) - mix(0.15, 0.50, k) * rise;
         float below = p.y - top;
         float down = max(below, 0.0);
-        // The line between the two faces winds down from the crest.
         float edge = 0.56 + (0.07 * sin(down * mix(8.0, 3.4, k) + 2.0 * f) - 0.16 * down) * smoothstep(0.0, 0.20, down);
         float face = smoothstep(-0.012 - down * 0.14, 0.012 + down * 0.14, n - edge) * smoothstep(1.0, 0.70, n);
         float ripple = 0.5 + 0.5 * sin(down * mix(110.0, 46.0, k) + 5.0 * noise(float2(p.x * 3.0, down * 5.0 + f)));

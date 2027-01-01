@@ -34,7 +34,6 @@ fun update(json: String, installed: String, apk: String): Update? {
     return Update(version, o.getString("html_url"), file.getString("browser_download_url"), file.getString("digest").removePrefix("sha256:"))
 }
 
-/** Updates from the project’s GitHub releases. */
 class Updates(private val ctx: Context) {
     val installed: String = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.PackageInfoFlags.of(0)).versionName.orEmpty()
 

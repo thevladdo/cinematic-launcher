@@ -66,10 +66,8 @@ val PowerInOut: Easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 val Ink = Color(0xFFF5F6FB)
 val Soft = Color(0xFFE4E8F5)
 val Dim = Color(0xFFB0B6CE)
-/** Text on a shape filled with [Ink]. */
 val Paper = Color(0xFF11131F)
 
-/** Hanken Grotesk, one variable file for every weight. Its license is in licenses/. */
 @OptIn(ExperimentalTextApi::class)
 private val Hanken = FontFamily(listOf(300, 400, 500, 600).map {
     Font(R.font.hanken_grotesk, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
@@ -137,10 +135,23 @@ fun Rolling(text: String, styles: (Char) -> TextStyle, modifier: Modifier = Modi
     }
 }
 
+/** [cover] is the space the picture fills. A file with more pixels than that is read at a half, a quarter and so on. */
 @Composable
-fun rememberImage(file: File?): ImageBitmap? {
+fun rememberImage(file: File?, cover: DpSize? = null): ImageBitmap? {
+    val density = LocalDensity.current
     val img by produceState<ImageBitmap?>(null, file) {
-        value = file?.let { withContext(Dispatchers.IO) { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
+        value = file?.let {
+            withContext(Dispatchers.IO) {
+                val o = BitmapFactory.Options()
+                if (cover != null) with(density) {
+                    o.inJustDecodeBounds = true
+                    BitmapFactory.decodeFile(it.path, o)
+                    o.inJustDecodeBounds = false
+                    o.inSampleSize = minOf(o.outWidth / cover.width.toPx(), o.outHeight / cover.height.toPx()).toInt()
+                }
+                BitmapFactory.decodeFile(it.path, o)?.asImageBitmap()
+            }
+        }
     }
     return img
 }
