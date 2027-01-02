@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -86,7 +87,8 @@ class LanguageTest {
         return out.single().lineCount
     }
 
-    private fun check() {
+    private fun check(tall: Boolean = false) {
+        val wide = if (tall) 1200f else 1920f
         val model = Model(ApplicationProvider.getApplicationContext())
         repeat(200) { if (!model.loaded) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() } }
         val icon = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).asImageBitmap()
@@ -96,14 +98,16 @@ class LanguageTest {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             BoxWithConstraints {
-                CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / 1920f, MAX_TEXT)) {
+                CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / wide, MAX_TEXT)) {
                     Home(shown ?: model, false, 0, true, presses, Actions({ _, _ -> true }, {}, none, none, none, none, none, none, none, none, {}, none, none))
                 }
             }
         }
         settle(4_500)
         ui.onNodeWithContentDescription(s(R.string.next)).performClick(); look("languages of the app")
-        ui.onNodeWithText(model.own.label()).performClick(); look("welcome")
+        ui.onNodeWithText(model.own.label()).performClick(); look("orientation")
+        ui.onNodeWithText(s(if (tall) R.string.orientation_tall else R.string.orientation_wide)).performClick(); look("orientation chosen")
+        ui.onNodeWithText(s(R.string.next)).performClick(); look("welcome")
         ui.onNodeWithText(s(R.string.welcome_start)).performClick()
         for (l in Look.entries - Look.ACCESS) {
             look("welcome, $l")
@@ -136,6 +140,11 @@ class LanguageTest {
             for (t in listOf(Top.LINE, Top.POSTER)) { model.dress(t); look("$t $first") }
         }
         for (b in Bottom.entries) { model.dress(b); look("$b") }
+        if (tall) {
+            model.roll(true); look("the reel"); model.roll(false)
+            model.dress(Top.POSTER); for (b in Bottom.entries) { model.dress(b); look("poster, $b") }
+            model.dress(Top.LINE); settle()
+        }
         ui.onNodeWithText(ui.activity.resources.versus(5_999 * 60_000L, 60_000L, month.minusMonths(1))).performClick(); look("history")
         val name = longest.label(ui.activity.resources.locale)
         ui.onNodeWithContentDescription("$name ${longest.year}", substring = true).performSemanticsAction(SemanticsActions.OnClick); look("history of $name")
@@ -153,7 +162,7 @@ class LanguageTest {
         ui.onNodeWithText(model.custom.label(ui.activity.resources.locale)).performSemanticsAction(SemanticsActions.OnClick); look("languages")
         assertTrue(ui.onAllNodesWithText(model.custom.label(ui.activity.resources.locale)).fetchSemanticsNodes().size == 2)
         val panel = ui.onNodeWithText(s(R.string.taste)).fetchSemanticsNode().boundsInRoot
-        assertTrue("the settings go past the screen", panel.bottom < 1200 * ui.activity.resources.displayMetrics.widthPixels / 1920f)
+        assertTrue("the settings go past the screen", panel.bottom < ui.activity.resources.displayMetrics.heightPixels)
         val home = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
         val stock = ComponentName("com.miui.home", "com.miui.home.launcher.Launcher")
         val service = ComponentName(ui.activity, HomeRedirectService::class.java)
@@ -176,9 +185,22 @@ class LanguageTest {
         assertEquals("texts cut off", emptyList<String>(), cut.toList())
     }
 
+    // Without it, turning the screen shows the tablet's second language in place of English. The public list of languages
+    // also has Android's own, so it can't tell.
+    @Test fun englishHasItsOwnFolder() {
+        val own = AssetManager::class.java.getMethod("getNonSystemLocales").invoke(ui.activity.assets) as Array<*>
+        assertTrue(own.joinToString(), "en" in own)
+    }
+
     @Test @Config(qualifiers = "en-rUS-w1280dp-h800dp-land-xhdpi") fun english() = check()
     @Test @Config(qualifiers = "it-rIT-w1280dp-h800dp-land-xhdpi") fun italian() = check()
     @Test @Config(qualifiers = "ro-rRO-w1280dp-h800dp-land-xhdpi") fun romanian() = check()
     @Test @Config(qualifiers = "fr-rFR-w1280dp-h800dp-land-xhdpi") fun french() = check()
     @Test @Config(qualifiers = "es-rES-w1280dp-h800dp-land-xhdpi") fun spanish() = check()
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1280dp-port-xhdpi") fun englishUpright() = check(tall = true)
+    @Test @Config(qualifiers = "it-rIT-w800dp-h1280dp-port-xhdpi") fun italianUpright() = check(tall = true)
+    @Test @Config(qualifiers = "ro-rRO-w800dp-h1280dp-port-xhdpi") fun romanianUpright() = check(tall = true)
+    @Test @Config(qualifiers = "fr-rFR-w800dp-h1280dp-port-xhdpi") fun frenchUpright() = check(tall = true)
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-xhdpi") fun spanishUpright() = check(tall = true)
 }

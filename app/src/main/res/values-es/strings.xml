@@ -147,6 +147,15 @@
     <string name="look_top_why">Lo primero que ves al encender la tableta. Ya que está, que te guste.</string>
     <string name="look_bottom">Parte de abajo</string>
     <string name="look_bottom_why">Aquí ves cuánto has visto este mes. ¿Cómo te lo enseñamos?</string>
+    <string name="orientation">Orientación</string>
+    <string name="orientation_why">Se queda como tú elijas, aunque gires la tableta.</string>
+    <string name="orientation_wide">Horizontal</string>
+    <string name="orientation_tall">Vertical</string>
+    <string name="orientation_ask">¿Cómo sujetas la tableta?</string>
+    <string name="orientation_ask_why">Cinematic se queda como tú elijas, aunque gires la tableta. Si cambias de idea, lo tienes en los ajustes.</string>
+    <string name="orientation_best">Recomendada</string>
+    <string name="orientation_wide_why">Aquí Cinematic da lo mejor: más apps a la vista y todo lo demás alrededor.</string>
+    <string name="orientation_tall_why">Cómoda si tienes la tableta en la mano.</string>
     <string name="look_drawer">Cajón de apps</string>
     <string name="look_drawer_why">Se abre deslizando hacia arriba, y es donde viven todas tus apps.</string>
     <string name="look_access">Accesibilidad</string>
@@ -157,7 +166,7 @@
     <string name="access_contrast">Contraste</string>
     <string name="access_dark">Fondo más oscuro</string>
     <string name="access_light">Textos más claros</string>
-    <string name="access_solid">Barra lateral opaca</string>
+    <string name="access_solid">Barra de menú opaca</string>
     <string name="access_motion">Movimiento</string>
     <string name="access_still">Fondo quieto</string>
     <string name="access_fades">Solo fundidos</string>
@@ -171,6 +180,7 @@
     <string name="top_poster_why">La serie del momento a toda pared. Un toque y se abre.</string>
     <string name="top_panels">Noticias y tiempo</string>
     <string name="top_panels_why">Google News a un lado, la previsión de los próximos días al otro. Para quien quiere enterarse antes de salir de casa.</string>
+    <string name="top_reel_why">Las apps pasan como fotogramas, con los días del mes al lado. Ocupa toda la pantalla de inicio, así que la parte de abajo no se elige.</string>
     <string name="bottom_wave">Ola</string>
     <string name="bottom_wave_why">Las horas fluyen como un río, con el color de cada app. Los maratones son las crecidas.</string>
     <string name="bottom_seats">Butacas</string>

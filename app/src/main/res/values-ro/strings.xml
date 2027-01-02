@@ -147,6 +147,15 @@
     <string name="look_top_why">Primul lucru pe care îl vezi când pornești tableta. Măcar să-ți placă.</string>
     <string name="look_bottom">Partea de jos</string>
     <string name="look_bottom_why">Aici găsești cât ai urmărit luna asta. Cum ți-l arătăm?</string>
+    <string name="orientation">Orientare</string>
+    <string name="orientation_why">Rămâne așa cum alegi tu, chiar dacă întorci tableta.</string>
+    <string name="orientation_wide">Orizontală</string>
+    <string name="orientation_tall">Verticală</string>
+    <string name="orientation_ask">Cum ții tableta?</string>
+    <string name="orientation_ask_why">Cinematic rămâne așa cum alegi tu, chiar dacă întorci tableta. Dacă te răzgândești, găsești opțiunea în setări.</string>
+    <string name="orientation_best">Recomandată</string>
+    <string name="orientation_wide_why">Aici Cinematic arată cel mai bine: mai multe aplicații la vedere și restul în jurul lor.</string>
+    <string name="orientation_tall_why">Comodă dacă ții tableta în mână.</string>
     <string name="look_drawer">Sertarul cu aplicații</string>
     <string name="look_drawer_why">Se deschide când glisezi în sus și e locul unde stau toate aplicațiile.</string>
     <string name="look_access">Accesibilitate</string>
@@ -157,7 +166,7 @@
     <string name="access_contrast">Contrast</string>
     <string name="access_dark">Fundal mai închis</string>
     <string name="access_light">Texte mai deschise</string>
-    <string name="access_solid">Bară laterală opacă</string>
+    <string name="access_solid">Bară de meniu opacă</string>
     <string name="access_motion">Mișcare</string>
     <string name="access_still">Fundal nemișcat</string>
     <string name="access_fades">Doar estompări</string>
@@ -171,6 +180,7 @@
     <string name="top_poster_why">Serialul momentului pe tot peretele. O atingere și se deschide.</string>
     <string name="top_panels">Știri și vreme</string>
     <string name="top_panels_why">Google News într-o parte, prognoza pentru zilele următoare în cealaltă. Pentru cine vrea să știe tot înainte să iasă din casă.</string>
+    <string name="top_reel_why">Aplicațiile curg ca niște fotograme, cu zilele lunii alături. Ocupă tot ecranul principal, așa că partea de jos nu se mai alege.</string>
     <string name="bottom_wave">Val</string>
     <string name="bottom_wave_why">Orele curg ca un râu, în culoarea fiecărei aplicații. Maratoanele sunt viiturile.</string>
     <string name="bottom_seats">Fotolii</string>

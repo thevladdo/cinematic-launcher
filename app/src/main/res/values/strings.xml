@@ -149,6 +149,15 @@
     <string name="look_top_why">The first thing you see when the tablet wakes up. You may as well like it.</string>
     <string name="look_bottom">Bottom of the Home</string>
     <string name="look_bottom_why">This is where you find how much you watched this month. How shall we show it?</string>
+    <string name="orientation">Orientation</string>
+    <string name="orientation_why">It stays the way you choose, even if you turn the tablet.</string>
+    <string name="orientation_wide">Landscape</string>
+    <string name="orientation_tall">Portrait</string>
+    <string name="orientation_ask">How do you hold your tablet?</string>
+    <string name="orientation_ask_why">Cinematic stays the way you choose, even if you turn the tablet. If you change your mind, it’s in the settings.</string>
+    <string name="orientation_best">Recommended</string>
+    <string name="orientation_wide_why">Cinematic at its best: more apps in sight, and everything else around them.</string>
+    <string name="orientation_tall_why">Handy if you hold the tablet.</string>
     <string name="look_drawer">App drawer</string>
     <string name="look_drawer_why">It opens when you swipe up, and it’s where all your apps live.</string>
     <string name="look_access">Accessibility</string>
@@ -159,7 +168,7 @@
     <string name="access_contrast">Contrast</string>
     <string name="access_dark">Darker background</string>
     <string name="access_light">Lighter text</string>
-    <string name="access_solid">Solid side bar</string>
+    <string name="access_solid">Solid menu bar</string>
     <string name="access_motion">Movement</string>
     <string name="access_still">Still background</string>
     <string name="access_fades">Only fades</string>
@@ -173,6 +182,7 @@
     <string name="top_poster_why">The series of the moment across the whole wall. One tap and it opens.</string>
     <string name="top_panels">News and weather</string>
     <string name="top_panels_why">Google News on one side, the forecast for the next days on the other. For people who like to know before they leave the house.</string>
+    <string name="top_reel_why">Apps scroll down like frames, with the days of the month next to them. It takes the whole Home, so there’s no bottom to choose.</string>
     <string name="bottom_wave">Wave</string>
     <string name="bottom_wave_why">The hours flow like a river, in the colour of each app. Marathons are the floods.</string>
     <string name="bottom_seats">Seats</string>

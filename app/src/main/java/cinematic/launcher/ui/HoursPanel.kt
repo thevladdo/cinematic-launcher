@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cinematic.launcher.AppEntry
@@ -91,23 +93,23 @@ fun Resources.versus(now: Long, before: Long, month: YearMonth, say: (Long) -> S
 }
 
 @Composable
-fun BigHours(ms: Long, modifier: Modifier, e: Entrance, start: Float) {
-    val digits = style(104.sp, weight = FontWeight.Light).copy(letterSpacing = (-2).sp, lineHeight = 128.sp)
-    val units = style(46.sp, Soft, FontWeight.Light).copy(lineHeight = 84.sp)
+fun BigHours(ms: Long, modifier: Modifier, e: Entrance, start: Float, size: Float = 104f) {
+    val digits = style(size.sp, weight = FontWeight.Light).copy(letterSpacing = (-size / 52).sp, lineHeight = (size * 1.23f).sp)
+    val units = style((size * .442f).sp, Soft, FontWeight.Light).copy(lineHeight = (size * .808f).sp)
     Rolling(duration(ms), { if (it.isDigit()) digits else units }, modifier, e, start)
 }
 
 @Composable
 fun HoursPanel(
-    look: Bottom, row: List<AppEntry>, months: Map<YearMonth, Map<String, Long>>?, days: Map<LocalDate, Map<String, Long>>, focus: AppEntry?,
+    deck: Deck, look: Bottom, row: List<AppEntry>, months: Map<YearMonth, Map<String, Long>>?, days: Map<LocalDate, Map<String, Long>>, focus: AppEntry?,
     today: LocalDate, e: Entrance, modifier: Modifier, ask: () -> Unit, history: () -> Unit,
 ) = Box(modifier) {
     if (months == null) {
         Column(Modifier.enter(e, 1.7f, .6f, dy = 20.dp), Arrangement.spacedBy(26.dp)) {
-            T(stringResource(R.string.hours_question), 40.sp, weight = FontWeight.Light)
+            T(stringResource(R.string.hours_question), 40.sp, weight = FontWeight.Light, lines = if (deck == Deck.WIDE) 1 else 6, lineHeight = 50.sp)
             T(
                 stringResource(R.string.hours_why),
-                24.sp, Modifier.width(1400.dp), Soft, lines = 2, lineHeight = 34.sp,
+                24.sp, Modifier.width(1400.dp), Soft, lines = if (deck == Deck.WIDE) 2 else 20, lineHeight = 34.sp,
             )
             Pill(stringResource(R.string.hours_start), solid = true, onClick = ask)
         }
@@ -121,9 +123,11 @@ fun HoursPanel(
     val open = if (any) Modifier.press(stringResource(R.string.hours_history), .97f, history) else Modifier
     val bands = bands(apps)
     val chart = Chart(days, bands, focus?.pkg, today, e, 1.75f)
+    if (deck.down) return@Box Strip(chart, total, any, open)
     Crossfade(look, Modifier.fillMaxSize(), tween(420), label = "hours") {
         Box(Modifier.fillMaxSize()) {
-            if (it == Bottom.REEL) Reel(chart, total, before, any, open)
+            if (deck != Deck.WIDE) Upright(it, deck == Deck.LINE, chart, total, before, any, open)
+            else if (it == Bottom.REEL) Reel(chart, total, before, any, open)
             else {
                 Number(month, total, before, any, e, Modifier.width(560.dp).then(open))
                 Column(Modifier.offset(600.dp).width(1076.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
@@ -131,6 +135,108 @@ fun HoursPanel(
                     Dates(chart)
                     Legend(bands, e, Modifier.padding(top = 18.dp), Arrangement.spacedBy(30.dp))
                 }
+            }
+        }
+    }
+}
+
+/** At most three apps in a column, and two columns as even as they can be. */
+fun <A> columns(apps: List<A>) = if (apps.size <= 3) listOf(apps) else apps.chunked((apps.size + 1) / 2)
+
+@Composable
+private fun Apps(c: Chart, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(44.dp)) {
+    columns(c.bands).forEachIndexed { x, some ->
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { some.forEachIndexed { y, b -> Entry(b, Modifier.enter(c.e, 2f + (x * 3 + y) * .06f, .5f, dy = 10.dp)) } }
+    }
+}
+
+/** The hours of the upright Home, one thing above the other. [roomy] is for the layout that leaves them more space. */
+@Composable
+private fun Upright(look: Bottom, roomy: Boolean, c: Chart, total: Long, before: Long, any: Boolean, open: Modifier) {
+    val res = LocalResources.current
+    val name = c.month.label(res.locale)
+    val more = if (total > 0 && before > 0) res.versus(total, before, c.month.minusMonths(1)) else stringResource(R.string.hours_history)
+    if (look == Bottom.REEL) return Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(56.dp), Alignment.CenterVertically) {
+        Wheel(c, total, if (roomy) 420.dp else 350.dp)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(if (roomy) 40.dp else 26.dp)) {
+            Column(open) {
+                T(
+                    if (total == 0L) res.phrase(R.string.hours_none, name) else "${res.phrase(R.string.hours_month, name)} ${duration(total).replace(' ', '\u00A0')}",
+                    38.sp, Modifier.enter(c.e, 1.8f, .7f, dy = 16.dp), weight = FontWeight.Light, lines = 3, lineHeight = 48.sp,
+                )
+                if (any && roomy) More(more, c.e)
+            }
+            Tight(1.12f) { Apps(c, Modifier) }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(if (roomy) 20.dp else 12.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(40.dp), if (roomy) Alignment.Bottom else Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).then(open)) {
+                if (total == 0L) T(res.phrase(R.string.hours_none, name), 40.sp, Modifier.enter(c.e, 1.7f, .6f, dy = 20.dp), Soft, FontWeight.Light, lines = 3, lineHeight = 52.sp)
+                else {
+                    Caption(c, any && !roomy)
+                    BigHours(total, Modifier.padding(top = 6.dp), c.e, 1.75f)
+                }
+            }
+            if (!roomy) Tight(1.12f) { Apps(c, Modifier) }
+            else if (any) Box(open.padding(bottom = 22.dp)) { More(more, c.e) }
+        }
+        Column {
+            when (look) {
+                Bottom.WAVE -> Wave(c, if (roomy) 220.dp else 150.dp)
+                Bottom.SEATS -> Seats(c, tall = if (roomy) 29.dp else 20.dp, gap = if (roomy) 8.dp else 6.dp)
+                else -> Days(c, if (roomy) 220.dp else COLUMN.dp)
+            }
+            Dates(c)
+        }
+        if (roomy) Legend(c.bands, c.e, Modifier.fillMaxWidth(), Arrangement.SpaceBetween)
+    }
+}
+
+@Composable
+private fun Caption(c: Chart, arrow: Boolean, lines: Int = 1, size: TextUnit = 28.sp) = Row(Modifier.enter(c.e, 1.7f, .4f), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    val res = LocalResources.current
+    T(res.phrase(R.string.hours_month, c.month.label(res.locale)), size, Modifier.weight(1f, false), Soft, lines = lines, lineHeight = size * 1.25f)
+    if (arrow) Glyph(Icons.NEXT, 20.dp, color = Soft)
+}
+
+/** The month as a strip of film next to the reel, a day to a frame. The numbers stay out, so the strip lines up with the text above it. */
+@Composable
+private fun Strip(c: Chart, total: Long, any: Boolean, open: Modifier) = Column(Modifier.fillMaxSize().then(open)) {
+    val light = c.light()
+    Column(Modifier.height(176.dp)) {
+        val res = LocalResources.current
+        if (total == 0L) T(res.phrase(R.string.hours_none, c.month.label(res.locale)), 28.sp, Modifier.enter(c.e, 1.7f, .6f, dy = 20.dp), Soft, lines = 4, lineHeight = 36.sp)
+        else {
+            Caption(c, any, 3, 25.sp)
+            Tight(1f) { BigHours(total, Modifier.padding(top = 4.dp), c.e, 1.75f, if (total < 100 * 3_600_000L) 66f else 56f) }
+        }
+    }
+    val top = c.top.coerceAtLeast(FULL_DAY).toFloat()
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+        Canvas(Modifier.fillMaxSize().then(c.spoken())) {
+            val step = (size.height + 8.dp.toPx()) / c.count
+            val frame = Size(size.width, step - 8.dp.toPx())
+            val gap = 3.dp.toPx()
+            val round = CornerRadius(7.dp.toPx())
+            for (d in 1..c.count) {
+                val y = (d - 1) * step
+                val grow = c.grow(d)
+                drawRoundRect(Ink.copy(alpha = (if (d == c.last) .2f else if (d < c.last) .09f else .05f) * grow), Offset(0f, y), frame, round)
+                var x = 0f
+                c.bands.forEachIndexed { i, b ->
+                    val ms = c.on(b, d)
+                    if (ms > 0) {
+                        val w = (ms / top * size.width * grow - gap).coerceAtLeast(7.dp.toPx()).coerceAtMost(size.width - x)
+                        if (w > 0) drawRoundRect(b.color, Offset(x, y), Size(w, frame.height), round, alpha = light[i].value * grow)
+                        x += w + gap
+                    }
+                }
+            }
+        }
+        Column(Modifier.offset((-62).dp).fillMaxHeight().width(50.dp).enter(c.e, c.start + .3f, .5f).clearAndSetSemantics { }) {
+            for (d in 1..c.count) Box(Modifier.weight(1f).fillMaxWidth(), Alignment.CenterEnd) {
+                if (d == c.last || d % 7 == 1 && abs(d - c.last) > 1) T("$d", 20.sp, color = if (d == c.last) Ink else Soft, weight = if (d == c.last) FontWeight.Medium else FontWeight.Normal)
             }
         }
     }
@@ -206,12 +312,15 @@ class Chart(
 @Composable
 fun Legend(bands: List<Band>, e: Entrance, modifier: Modifier, gap: Arrangement.Horizontal, start: Float = 2.1f) = FlowRow(modifier, gap, Arrangement.spacedBy(8.dp)) {
     bands.forEachIndexed { i, b ->
-        Row(Modifier.enter(e, start + i * .06f, .5f, dy = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(14.dp).background(b.color, CircleShape))
-            T(b.label, 23.sp, color = Soft)
-            T(duration(b.ms), 23.sp, weight = FontWeight.Medium)
-        }
+        Entry(b, Modifier.enter(e, start + i * .06f, .5f, dy = 10.dp))
     }
+}
+
+@Composable
+private fun Entry(b: Band, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Box(Modifier.size(14.dp).background(b.color, CircleShape))
+    T(b.label, 23.sp, color = Soft)
+    T(duration(b.ms), 23.sp, weight = FontWeight.Medium)
 }
 
 @Composable
@@ -226,10 +335,10 @@ fun DateLabel(c: Chart, d: Int) {
 }
 
 @Composable
-private fun Days(c: Chart) {
+private fun Days(c: Chart, tall: Dp = COLUMN.dp) {
     val light = c.light()
     val top = c.top.coerceAtLeast(FULL_DAY).toFloat()
-    Canvas(Modifier.fillMaxWidth().height(COLUMN.dp).then(c.spoken())) {
+    Canvas(Modifier.fillMaxWidth().height(tall).then(c.spoken())) {
         val step = (size.width + 8.dp.toPx()) / c.count
         val column = Size(step - 8.dp.toPx(), size.height)
         val gap = 3.dp.toPx()
@@ -293,7 +402,7 @@ fun Seats(c: Chart, rows: Int = 6, tall: Dp = 25.dp, gap: Dp = 6.dp, bend: Dp = 
 }
 
 @Composable
-private fun Wave(c: Chart) {
+private fun Wave(c: Chart, tall: Dp = 170.dp) {
     val light = c.light()
     // Each day also counts a little for the ones beside it, otherwise the wave would be all peaks.
     val flow = remember(c.days, c.bands) {
@@ -310,7 +419,7 @@ private fun Wave(c: Chart) {
         }
     }
     val top = remember(flow) { (0 until c.last).maxOf { i -> flow.sumOf { it[i].toDouble() } }.toFloat().coerceAtLeast(HALF_HOUR.toFloat()) }
-    Canvas(Modifier.fillMaxWidth().height(170.dp).then(c.spoken())) {
+    Canvas(Modifier.fillMaxWidth().height(tall).then(c.spoken())) {
         val step = size.width / c.count
         fun x(i: Int) = (i + .5f) * step
         val shown = c.e.p(c.start, 1.6f)
@@ -337,32 +446,37 @@ private fun Wave(c: Chart) {
 }
 
 @Composable
-private fun Reel(c: Chart, total: Long, before: Long, any: Boolean, open: Modifier) {
-    val res = LocalResources.current
+private fun Wheel(c: Chart, total: Long, across: Dp = 284.dp) {
     val light = c.light()
     val top = c.top.coerceAtLeast(FULL_DAY).toFloat()
-    val name = c.month.label(res.locale)
-    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(284.dp).then(c.spoken()), Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val inner = 66.dp.toPx(); val outer = size.width / 2
-                for (d in 1..c.count) rotate((d - 1) * 360f / c.count) {
-                    val grow = c.grow(d)
-                    fun frame(from: Float, to: Float, color: Color, alpha: Float) =
-                        drawLine(color, Offset(center.x, center.y - from), Offset(center.x, center.y - to), 10.dp.toPx(), alpha = alpha * grow)
-                    var r = inner
-                    if (c.of(d) < 60_000) frame(r, r + 5.dp.toPx(), Ink, if (d == c.last) 1f else if (d < c.last) .38f else .16f)
-                    else c.bands.forEachIndexed { i, b ->
-                        val ms = c.on(b, d)
-                        if (ms > 0) {
-                            val long = (ms / top * (outer - inner) * grow).coerceAtLeast(6.dp.toPx())
-                            frame(r, r + long - 2.dp.toPx(), b.color, light[i].value); r += long
-                        }
+    Box(Modifier.size(across).then(c.spoken()), Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val inner = 66.dp.toPx(); val outer = size.width / 2
+            for (d in 1..c.count) rotate((d - 1) * 360f / c.count) {
+                val grow = c.grow(d)
+                fun frame(from: Float, to: Float, color: Color, alpha: Float) =
+                    drawLine(color, Offset(center.x, center.y - from), Offset(center.x, center.y - to), 10.dp.toPx(), alpha = alpha * grow)
+                var r = inner
+                if (c.of(d) < 60_000) frame(r, r + 5.dp.toPx(), Ink, if (d == c.last) 1f else if (d < c.last) .38f else .16f)
+                else c.bands.forEachIndexed { i, b ->
+                    val ms = c.on(b, d)
+                    if (ms > 0) {
+                        val long = (ms / top * (outer - inner) * grow).coerceAtLeast(6.dp.toPx())
+                        frame(r, r + long - 2.dp.toPx(), b.color, light[i].value); r += long
                     }
                 }
             }
-            T(if (total >= 3_600_000) "${total / 3_600_000} h" else "${total / 60_000} min", 34.sp, Modifier.enter(c.e, 1.9f, .6f), weight = FontWeight.Medium, spacing = (-1).sp)
         }
+        T(if (total >= 3_600_000) "${total / 3_600_000} h" else "${total / 60_000} min", 34.sp, Modifier.enter(c.e, 1.9f, .6f), weight = FontWeight.Medium, spacing = (-1).sp)
+    }
+}
+
+@Composable
+private fun Reel(c: Chart, total: Long, before: Long, any: Boolean, open: Modifier) {
+    val res = LocalResources.current
+    val name = c.month.label(res.locale)
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Wheel(c, total)
         Column(Modifier.padding(start = 56.dp).width(620.dp).then(open)) {
             T(
                 if (total == 0L) res.phrase(R.string.hours_none, name) else "${res.phrase(R.string.hours_month, name)} ${duration(total).replace(' ', '\u00A0')}",

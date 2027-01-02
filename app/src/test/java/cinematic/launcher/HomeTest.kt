@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -51,6 +52,7 @@ import cinematic.launcher.ui.Moment
 import cinematic.launcher.ui.Scene
 import cinematic.launcher.ui.Shelves
 import cinematic.launcher.ui.Top
+import cinematic.launcher.ui.columns
 import cinematic.launcher.ui.seats
 import cinematic.launcher.ui.spell
 import cinematic.launcher.ui.versus
@@ -277,7 +279,7 @@ class HomeTest {
         ui.onNodeWithText("English").assertIsSelected()
         ui.onNodeWithText("Français").assertIsNotSelected().performClick(); settle(); draw()
         assertEquals(Lang.FR, saved().language)
-        ui.onNodeWithText("Let’s start").assertIsDisplayed()
+        ui.onNodeWithText("Landscape").assertIsSelected()
         model.speak(null)
     }
 
@@ -286,6 +288,11 @@ class HomeTest {
         model.welcoming = true; settle(4_000); draw()
         ui.onNodeWithContentDescription("Next").performClick(); settle()
         ui.onNodeWithText("English").performClick(); settle(); draw()
+        assertTrue("the screen turns with the tablet until the orientation is chosen", model.turning)
+        ui.onNodeWithText("Portrait").performClick(); settle(); draw()
+        ui.onNodeWithText("Landscape").performClick(); settle()
+        ui.onNodeWithText("Next").performClick(); settle(); draw()
+        assertEquals(false to false, model.turning to saved().tall)
         ui.onNodeWithText("Let’s start").performClick(); settle(); draw()
         ui.onNodeWithText("Poster").performClick(); settle(); draw()
         ui.onNodeWithText("Next").performClick(); settle()
@@ -582,5 +589,23 @@ class HomeTest {
         const val SEEDS = 6
         const val NETFLIX = "com.netflix.mediaclient"; const val PRIME = "com.amazon.avod.thirdpartyclient"
         const val DISNEY = "com.disney.disneyplus"; const val HBO = "com.wbd.stream"
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1280dp-port-xhdpi") fun uprightFilmsTakeTwoRowsOnlyWhenTheRestLeavesRoom() {
+        val films = model.apps.filter { it.pkg in listOf(NETFLIX, PRIME, DISNEY, HBO) }
+        fun others(n: Int) = List(n) { app("App $it", "app$it", 0xFF808080) }
+        fun rows(apps: List<AppEntry>): Int {
+            model.apps = apps; ui.mainClock.advanceTimeBy(2_500); ui.waitForIdle()
+            return films.filter { it in apps }.map { a -> ui.onAllNodes(hasContentDescription(a.label)).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top }.filterNotNull().distinct().size
+        }
+        // Without cards on the Home, only the drawer has these names.
+        model.row.clear(); openDrawer()
+        assertEquals("four films", 2, rows(films + others(24)))
+        assertEquals("three films", 1, rows(films.take(3) + others(24)))
+        assertEquals("more than four rows of other apps", 1, rows(films + others(25)))
+    }
+
+    @Test fun theLegendHasAtMostThreeAppsInAColumn() {
+        assertEquals(listOf(listOf(3), listOf(2, 2), listOf(3, 2), listOf(3, 3)), (3..6).map { n -> columns(List(n) { it }).map { it.size } })
     }
 }

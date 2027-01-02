@@ -132,6 +132,8 @@ fun sections(topics: Set<Topic>, from: List<Edition>): List<Pair<Topic?, Edition
 
 class NewsFeed(private val cache: File) {
     private val pics = File(cache, "news")
+    /** Upright a picture can fill the screen from side to side, so larger ones are kept, with a name of their own. */
+    var wide = false
 
     private fun rss(t: Topic?, c: Edition) = File(cache, "news-${c.lang}-${c.region}${if (t == null) "" else "-${t.name}"}.xml")
 
@@ -175,7 +177,7 @@ class NewsFeed(private val cache: File) {
         return News(
             t("title").removeSuffix(" - " + t("source")), t("source"), link,
             ZonedDateTime.parse(t("pubDate"), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant(),
-            File(pics, link.substringAfterLast('/').substringBefore('?').hashCode().toString() + ".jpg"),
+            File(pics, link.substringAfterLast('/').substringBefore('?').hashCode().toString() + (if (wide) "-wide.jpg" else ".jpg")),
         )
     }
 
@@ -196,7 +198,7 @@ class NewsFeed(private val cache: File) {
         val html = String(fetch(url, limit = 600_000))
         val meta = Regex("<meta[^>]+og:image[\"'][^>]*>").find(html)?.value ?: return false
         val img = Regex("content=[\"']([^\"']+)").find(meta)?.groupValues?.get(1)?.replace("&amp;", "&") ?: return false
-        return img.startsWith("https://") && saveImage(img, n.image, 480)
+        return img.startsWith("https://") && saveImage(img, n.image, if (wide) 1200 else 480)
     }
 
     fun prune(keep: List<News>) {

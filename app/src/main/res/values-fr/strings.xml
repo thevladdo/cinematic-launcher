@@ -147,6 +147,15 @@
     <string name="look_top_why">La première chose que tu vois en allumant la tablette. Autant qu’elle te plaise.</string>
     <string name="look_bottom">Bas de l’accueil</string>
     <string name="look_bottom_why">Ici, tu retrouves ce que tu as regardé ce mois-ci. On te le montre comment ?</string>
+    <string name="orientation">Orientation</string>
+    <string name="orientation_why">Elle reste comme tu l’as choisie, même si tu tournes la tablette.</string>
+    <string name="orientation_wide">Horizontale</string>
+    <string name="orientation_tall">Verticale</string>
+    <string name="orientation_ask">Tu tiens ta tablette comment ?</string>
+    <string name="orientation_ask_why">Cinematic reste comme tu l’as choisi, même si tu tournes la tablette. Si tu changes d’avis, c’est dans les réglages.</string>
+    <string name="orientation_best">Recommandée</string>
+    <string name="orientation_wide_why">C’est là que Cinematic donne le meilleur : plus d’applis en vue, et tout le reste autour.</string>
+    <string name="orientation_tall_why">Pratique si tu tiens la tablette en main.</string>
     <string name="look_drawer">Tiroir d’applis</string>
     <string name="look_drawer_why">Il s’ouvre en glissant vers le haut, et c’est là que vivent toutes tes applis.</string>
     <string name="look_access">Accessibilité</string>
@@ -157,7 +166,7 @@
     <string name="access_contrast">Contraste</string>
     <string name="access_dark">Fond plus sombre</string>
     <string name="access_light">Textes plus clairs</string>
-    <string name="access_solid">Barre latérale opaque</string>
+    <string name="access_solid">Menu opaque</string>
     <string name="access_motion">Mouvement</string>
     <string name="access_still">Fond immobile</string>
     <string name="access_fades">Fondus seulement</string>
@@ -171,6 +180,7 @@
     <string name="top_poster_why">La série du moment sur tout le mur. Un geste et elle s’ouvre.</string>
     <string name="top_panels">Actualités et météo</string>
     <string name="top_panels_why">Google News d’un côté, les prévisions des prochains jours de l’autre. Pour qui veut tout savoir avant de sortir de chez soi.</string>
+    <string name="top_reel_why">Les applis défilent comme des images de film, avec les jours du mois à côté. Elle prend tout l’accueil, donc pas de bas à choisir.</string>
     <string name="bottom_wave">Vague</string>
     <string name="bottom_wave_why">Les heures coulent comme un fleuve, à la couleur de chaque appli. Les marathons, ce sont les crues.</string>
     <string name="bottom_seats">Fauteuils</string>

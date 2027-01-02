@@ -38,12 +38,16 @@ float3 light(float3 base, float3 c, float shine) {
 }
 """
 
+/** How far a point is from the text, which upright takes the whole width. */
+const val CALM = "length((uv - float2(0.22, 0.24)) * float2(0.95, 1.05))"
+const val CALM_UPRIGHT = "length((uv - float2(0.45, 0.18)) * float2(0.50, 1.90))"
+
 @Language("AGSL")
 private const val MAIN = """
 half4 main(float2 at) {
     float2 uv = at / size;
     // The corner with the greeting stays quiet, so text is readable on every background.
-    float calm = smoothstep(0.10, 0.62, length((uv - float2(0.22, 0.24)) * float2(0.95, 1.05)));
+    float calm = smoothstep(0.10, 0.62, $CALM);
     float3 c = mix(heaven(uv), paint(uv, (at - 0.5 * size) / size.y * 2.0), 0.16 + 0.84 * calm);
     return half4(half3(c), 1.0);
 }

@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
@@ -22,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.Density
 import cinematic.launcher.data.enc
 import cinematic.launcher.ui.Actions
 import cinematic.launcher.ui.Home
+import cinematic.launcher.ui.canvas
 
 /** Largest text scale the panels can hold. Android’s own curve applies: small text grows the most, headings hardly at all. */
 const val MAX_TEXT = 1.5f
@@ -103,15 +106,26 @@ class MainActivity : ComponentActivity() {
             appInfo = { details(it.pkg) }, ownInfo = { details(packageName) },
             leave = { model.leave(true); start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) },
         )
+        turn()
         setContent {
+            LaunchedEffect(model.turning, model.tall) { turn() }
             BoxWithConstraints {
                 val own = LocalDensity.current
-                val k = minOf(constraints.maxWidth / 1920f, constraints.maxHeight / 1200f).coerceAtLeast(.1f)
+                val canvas = canvas()
+                val k = minOf(constraints.maxWidth / canvas.width.value, constraints.maxHeight / canvas.height.value).coerceAtLeast(.1f)
                 CompositionLocalProvider(
                     // The canvas shrinks on small tablets, so text starts a little larger there.
                     LocalDensity provides Density(k, maxOf(own.fontScale, model.size.scale).coerceIn(if (resources.configuration.smallestScreenWidthDp < 720) 1.12f else 1f, MAX_TEXT)),
                 ) { Home(model, active, arrivals, fromLock, homePresses, actions) }
             }
+        }
+    }
+
+    private fun turn() {
+        requestedOrientation = when {
+            model.turning -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            model.tall -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
     }
 

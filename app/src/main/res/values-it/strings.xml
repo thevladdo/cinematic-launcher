@@ -147,6 +147,15 @@
     <string name="look_top_why">La prima cosa che vedi quando accendi il tablet. Tanto vale che ti piaccia.</string>
     <string name="look_bottom">Parte bassa</string>
     <string name="look_bottom_why">Qui trovi quanto hai guardato questo mese. Come te lo mostriamo?</string>
+    <string name="orientation">Orientamento</string>
+    <string name="orientation_why">Resta come lo scegli tu, anche se giri il tablet.</string>
+    <string name="orientation_wide">Orizzontale</string>
+    <string name="orientation_tall">Verticale</string>
+    <string name="orientation_ask">Come tieni il tablet?</string>
+    <string name="orientation_ask_why">Cinematic resta come lo scegli tu, anche se giri il tablet. Se cambi idea, lo trovi nelle impostazioni.</string>
+    <string name="orientation_best">Consigliato</string>
+    <string name="orientation_wide_why">Qui Cinematic dà il meglio: più app in vista, e tutto il resto intorno.</string>
+    <string name="orientation_tall_why">Comodo se il tablet lo tieni in mano.</string>
     <string name="look_drawer">Cassetto delle app</string>
     <string name="look_drawer_why">Si apre scorrendo verso l’alto, ed è il posto dove stanno tutte le app.</string>
     <string name="look_access">Accessibilità</string>
@@ -157,7 +166,7 @@
     <string name="access_contrast">Contrasto</string>
     <string name="access_dark">Sfondo più scuro</string>
     <string name="access_light">Testi più chiari</string>
-    <string name="access_solid">Barra laterale opaca</string>
+    <string name="access_solid">Barra del menu opaca</string>
     <string name="access_motion">Movimento</string>
     <string name="access_still">Sfondo fermo</string>
     <string name="access_fades">Solo dissolvenze</string>
@@ -171,6 +180,7 @@
     <string name="top_poster_why">La serie del momento a tutta parete. Un tocco e si apre.</string>
     <string name="top_panels">Notizie e meteo</string>
     <string name="top_panels_why">Google News da una parte, le previsioni dei prossimi giorni dall’altra. Per chi vuole sapere le cose prima di uscire di casa.</string>
+    <string name="top_reel_why">Le app scorrono come fotogrammi, con i giorni del mese accanto. Si prende tutta la Home, quindi la parte bassa non si sceglie.</string>
     <string name="bottom_wave">Onda</string>
     <string name="bottom_wave_why">Le ore scorrono come un fiume, con il colore di ogni app. Le maratone sono le piene.</string>
     <string name="bottom_seats">Poltrone</string>

@@ -65,6 +65,7 @@ import cinematic.launcher.ui.Bottom
 import cinematic.launcher.ui.Ease
 import cinematic.launcher.ui.GREETING
 import cinematic.launcher.ui.Moment
+import cinematic.launcher.ui.START
 import cinematic.launcher.ui.Scene
 import cinematic.launcher.ui.Shade
 import cinematic.launcher.ui.Shelves
@@ -113,7 +114,7 @@ class Model(app: Application) : AndroidViewModel(app) {
     private val launcherApps = app.getSystemService(LauncherApps::class.java)
     private val locales = app.getSystemService(LocaleManager::class.java)
     private val usage = Usage(app)
-    private val feed = NewsFeed(app.cacheDir)
+    private val feed = NewsFeed(app.cacheDir).apply { wide = prefs.getBoolean("tall", false) }
     private val sky = WeatherSource(app)
     private val schedule = ReleaseSource(File(app.cacheDir, "releases.json"))
     val stills = Art(File(app.cacheDir, "releases"))
@@ -147,25 +148,34 @@ class Model(app: Application) : AndroidViewModel(app) {
     var top by mutableStateOf(saved("top", Top.LINE)); private set
     var bottom by mutableStateOf(saved("bottom", Bottom.SEATS)); private set
     var shelves by mutableStateOf(saved("shelves", Shelves.CINEMA)); private set
+    var tall by mutableStateOf(prefs.getBoolean("tall", false)); private set
+    /** The Home with the cards in a column. Only the upright one has it, so lying down [top] and [bottom] stay as they were. */
+    var reel by mutableStateOf(prefs.getBoolean("reel", false)); private set
     var size by mutableStateOf(saved("size", TextSize.AUTO)); private set
     var shade by mutableStateOf(saved("shade", Shade.AUTO)); private set
     var aids by mutableStateOf(prefs.getStringSet("aids", null).orEmpty().mapNotNull { n -> Aid.entries.find { it.name == n } }.toSet()); private set
     var welcoming by mutableStateOf(!prefs.getBoolean("welcomed", false)); internal set
     /** Where the first start is. Saved because Android starts Cinematic again when it becomes the default Home. */
     var step by mutableStateOf(prefs.getInt("step", GREETING)); private set
+    /** Until the orientation is chosen, the first start follows the way the tablet is held. */
+    val turning get() = welcoming && step < START
 
     var topics by mutableStateOf(prefs.getStringSet("topics", null).let { it ?: setOf(Topic.CINEMA.name) }.mapNotNull { n -> Topic.entries.find { it.name == n } }.toSet())
         private set
 
+    /** In force only upright. */
+    val reeling get() = tall && reel
+    val panels get() = top == Top.PANELS && !reeling
+
     /** Only the panel shows the chosen topics. Anywhere else there is room for a single article, and it is about films. */
-    private val subjects get() = if (top == Top.PANELS) topics else setOf(Topic.CINEMA)
+    private val subjects get() = if (panels) topics else setOf(Topic.CINEMA)
 
     private var locale by mutableStateOf(app.resources.locale)
     val own get() = Lang.of(locale)
     private var chosen by mutableStateOf(Lang.entries.find { it.name == prefs.getString("custom", null) } ?: Lang.RO)
     val custom get() = if (chosen != own) chosen else listOf(Lang.RO, Lang.EN).first { it != own }
     var source by mutableStateOf(Source.entries.find { it.name == prefs.getString("source", null) } ?: Source.OWN); private set
-    val editions get() = when (if (top == Top.PANELS) source else Source.OWN) { Source.OWN -> listOf(own); Source.CUSTOM -> listOf(custom); Source.BOTH -> listOf(own, custom) }.map { Edition(it, locale) }
+    val editions get() = when (if (panels) source else Source.OWN) { Source.OWN -> listOf(own); Source.CUSTOM -> listOf(custom); Source.BOTH -> listOf(own, custom) }.map { Edition(it, locale) }
 
     val xiaomi = app.packageManager.queryIntentActivities(home, PackageManager.ResolveInfoFlags.of(0)).any { it.activityInfo.packageName in XIAOMI }
     /** The gestures edition on a Xiaomi tablet can also open on top of the stock Home instead of replacing it. */
@@ -283,9 +293,17 @@ class Model(app: Application) : AndroidViewModel(app) {
 
     fun paint(chosen: Scene) { scene = chosen; keep("scene", chosen) }
     fun light(chosen: Moment?) { fixed = chosen; keep("moment", chosen) }
-    fun dress(chosen: Top) {
+    fun dress(chosen: Top) = rearrange { top = chosen; keep("top", chosen) }
+    fun roll(on: Boolean) = rearrange { reel = on; prefs.edit().putBoolean("reel", on).apply() }
+    fun stand(up: Boolean) {
+        if (up == tall) return
+        feed.wide = up
+        rearrange { tall = up; prefs.edit().putBoolean("tall", up).apply() }
+        rankNews()
+    }
+    private fun rearrange(change: () -> Unit) {
         val before = sections(subjects, editions)
-        top = chosen; keep("top", chosen)
+        change()
         if (sections(subjects, editions) != before) changeNews()
     }
     fun dress(chosen: Bottom) { bottom = chosen; keep("bottom", chosen) }
@@ -582,7 +600,7 @@ class Model(app: Application) : AndroidViewModel(app) {
             val scenes = shown.toList().mapNotNull { it?.picture }
             withContext(Dispatchers.IO) {
                 stills.prune(scenes)
-                scenes.filter { !stills.file(it).exists() }.forEach { runCatching { stills.download(it) } }
+                scenes.filter { !stills.file(it).exists() }.forEach { runCatching { stills.download(it, if (tall) 1920 else 1000) } }
             }
             releases = shown
             releasesDay = today

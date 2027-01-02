@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.4-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.1.4">
+  <img src="https://img.shields.io/badge/version-1.2-8b45ff?style=flat-square&labelColor=11121c" alt="Version 1.2">
   <img src="https://img.shields.io/badge/Android-13%2B-27a9bd?style=flat-square&labelColor=11121c" alt="Android 13 or later">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1a7fdb?style=flat-square&labelColor=11121c" alt="Kotlin and Jetpack Compose">
 </p>
@@ -18,15 +18,15 @@
 
 Cinematic is an Android tablet launcher built around films and series. Your streaming apps sit in a row of large cards. Under them, a chart shows how long you used each one this month, day by day. Above them you find what’s new: a series that just came out, the weather, the news about films.
 
-The first time you open it, you choose how the top, the bottom, the background and the app drawer look. All four stay in the settings.
+The first time you open it, you choose landscape or portrait, then how the top, the bottom, the background and the app drawer look. You can change all of it later in the settings.
 
 It also has:
 
-- three layouts for the top of the home screen and four charts for the bottom
+- three layouts for the top of the home screen and four charts for the bottom, plus a layout only for portrait
 - two app drawers, one with film and series apps first, the other in alphabetical order
 - a history of your viewing hours where each month is a cinema, with a seat for every half hour
 - cards designed for 82 film and series apps, including local services from Europe, the Americas, Australia and India
-- the battery level in the side bar
+- the battery level in the menu
 - Google News in the app’s language, in one of 44 others, or in both
 - eight animated backgrounds that follow the time of day and the app at the front of the row, or a photo of yours
 - larger text, more contrast and less movement, each with its own setting
@@ -34,7 +34,7 @@ It also has:
 - a second edition for Xiaomi tablets that keeps the HyperOS gestures
 - a button to go back to the launcher you had before
 
-It runs on tablets with Android 13 or later, in landscape only, either way up.
+It runs on tablets with Android 13 or later, in landscape or portrait. You choose which one, and the screen stays that way when you turn the tablet.
 
 It was designed on a **Redmi Pad 2 Pro** (12.1", 2560×1600, 16:10). The 16:9, 3:2 and 4:3 formats have only been checked on an emulator: if something looks off on your tablet, open an [issue](https://github.com/thevladdo/cinematic-launcher/issues).
 
@@ -117,6 +117,10 @@ The two editions are the same app. Each one installs over the other and keeps yo
 
 Cinematic says hello in its five languages, one after the other. Tap anywhere to go on, then pick yours. If Cinematic speaks the language of your tablet, that one has a tick.
 
+Next comes the orientation: landscape or portrait. Landscape is the recommended one, because more apps fit on the screen. Up to here the screen turns with the tablet, then it stays the way you chose and the previews follow it.
+
+<p align="center"><img src="docs/images/welcome-orientation.webp" width="100%" alt="The page that asks the orientation, with a tablet on the left and the two choices on the right. Landscape is marked as recommended"></p>
+
 **Let’s start** opens four questions: the top of the home screen, the bottom, the background and the app drawer. **You choose for me** skips them and keeps the defaults. The last page is for the default Home and the permissions.
 
 <p align="center"><img src="docs/images/welcome-top.webp" width="100%" alt="The first step of the setup, with a preview of the home screen on the left and the three layouts for the top on the right"></p>
@@ -158,6 +162,10 @@ There are three layouts, in **Settings > Look**:
 - **Poster**: the series of the moment, with its picture as wide as the screen allows
 - **News and weather**: the clock, Google News and the forecast for the next four days
 
+In portrait there’s a fourth, **Reel**. The apps scroll from top to bottom, next to a chart with one line per day. It takes the whole home screen, so there’s no chart to choose for the bottom.
+
+<p align="center"><img src="docs/images/portrait.webp" width="100%" alt="Three tablets in portrait, with Opening titles, Poster and Reel"></p>
+
 The series come from TVmaze’s calendar, once a day. Cinematic prefers the services you have on the tablet. If the one it mentions isn’t installed, a tap opens the series’ page on TVmaze.
 
 ### Viewing hours
@@ -198,7 +206,7 @@ The current temperature and the next four days for your area. Tap it to open Goo
 
 <p align="center"><img src="docs/images/drawer.webp" width="100%" alt="The two app drawers: Classic, with the alphabet index, and Cinematic, with films and series in the front row"></p>
 
-Swipe up to open the drawer. **Cinematic** puts films and series in the front row, with their pictures, and everything else below. **Classic** lists every app in alphabetical order: slide a finger over the letters to highlight the apps under each one. Both have a search field. Hold an app to add it to the row, remove it from there, or open its Android info page.
+Swipe up to open the drawer. **Cinematic** puts films and series in the front row, with their pictures, and everything else below. In portrait the films take two rows when there are more than three and the other apps need no more than four. **Classic** lists every app in alphabetical order: slide a finger over the letters to highlight the apps under each one. Both have a search field. Hold an app to add it to the row, remove it from there, or open its Android info page.
 
 ### Backgrounds
 
@@ -216,7 +224,9 @@ You can also use a photo. It doesn’t move or change with the hour. The brighte
 
 <p align="center"><img src="docs/images/settings.webp" width="100%" alt="The settings panel, with the look and the permissions on the left, app order and news on the right"></p>
 
-The look, the accessibility settings, the permissions, the language and the updates are on the left, app order and news on the right. The side bar stays in sight, and its buttons still work.
+The look, the accessibility settings, the permissions, the language and the updates are on the left, app order and news on the right. The side bar stays in sight, and its buttons still work. In portrait there’s a single column, and the menu is at the bottom.
+
+**Orientation**, under **Look**, switches between landscape and portrait.
 
 The ring under the gear is the battery. It’s white, turns amber as the charge drops and red from 15% down. A bolt means the tablet is charging.
 
@@ -229,7 +239,7 @@ In **Settings > Accessibility**, tap an item to open its settings. The preview n
 | Item | What you can change |
 | --- | --- |
 | **Text** | **Large** or **Very large** |
-| **Contrast** | How dark the background gets, in four steps from 30% to 90%, lighter text, and a solid side bar |
+| **Contrast** | How dark the background gets, in four steps from 30% to 90%, lighter text, and a solid menu bar |
 | **Movement** | A background that stays still, and fades in place of slides and zooms |
 
 Everything starts on **Auto**, which follows the tablet’s own font size, contrast and animation settings. If both the tablet and Cinematic ask for something, the one that helps more wins. Cinematic never changes the tablet’s settings. Screen readers, magnification and colour correction stay there, and **Tablet accessibility** opens that page.
@@ -248,11 +258,11 @@ The 12 or 24-hour clock and the temperature unit follow the tablet’s settings.
 
 ## In italiano
 
-Cinematic è un launcher Android per tablet, pensato per chi il tablet lo usa soprattutto per guardare film e serie. Funziona sui tablet con Android 13 o successivo, solo in orizzontale. È disegnato su un Redmi Pad 2 Pro.
+Cinematic è un launcher Android per tablet, pensato per chi il tablet lo usa soprattutto per guardare film e serie. Funziona sui tablet con Android 13 o successivo, in orizzontale o in verticale: lo scegli tu, e lo schermo resta così anche se giri il tablet. È disegnato su un Redmi Pad 2 Pro.
 
-Nella home trovi le tue app in una riga di card e le ore di visione del mese giorno per giorno. In alto scegli cosa vedere: poche righe con meteo, serie appena uscite e notizie di cinema, la locandina della serie del momento, oppure Google News e le previsioni. Con uno swipe verso l’alto si apre l’elenco di tutte le app. In fondo alla barra laterale c’è il livello della batteria. Gli sfondi animati sono otto e cambiano con l’ora e con l’app in primo piano. Al loro posto puoi mettere una tua foto.
+Nella home trovi le tue app in una riga di card e le ore di visione del mese giorno per giorno. In alto scegli cosa vedere: poche righe con meteo, serie appena uscite e notizie di cinema, la locandina della serie del momento, oppure Google News e le previsioni. Con uno swipe verso l’alto si apre l’elenco di tutte le app. Nel menu c’è il livello della batteria. Gli sfondi animati sono otto e cambiano con l’ora e con l’app in primo piano. Al loro posto puoi mettere una tua foto.
 
-La prima volta che apri Cinematic scegli la lingua, poi come vuoi la parte alta, la parte bassa, lo sfondo e il cassetto delle app. Ritrovi tutto nelle impostazioni.
+La prima volta che apri Cinematic scegli la lingua e l’orientamento, poi come vuoi la parte alta, la parte bassa, lo sfondo e il cassetto delle app. Ritrovi tutto nelle impostazioni.
 
 L’interfaccia segue la lingua del tablet, ma puoi sceglierne un’altra, all’inizio o dalle impostazioni, fra italiano, inglese, romeno, francese e spagnolo. Le notizie possono arrivare nella lingua dell’app, in un’altra a tua scelta fra 44 o in entrambe.
 
@@ -329,7 +339,7 @@ The code is in `app/src/main/java/cinematic/launcher/`.
 
 The texts are in `app/src/main/res/values/strings.xml`, with one `values-…` folder for each other language.
 
-The interface is laid out on a 1920×1200 canvas. `MainActivity` sets the density to fit the screen, so `1.dp` is one unit of that canvas.
+The interface is laid out on a canvas of 1920×1200, or 1200×1920 in portrait. `MainActivity` sets the density to fit the screen, so `1.dp` is one unit of that canvas.
 
 ### Tests
 

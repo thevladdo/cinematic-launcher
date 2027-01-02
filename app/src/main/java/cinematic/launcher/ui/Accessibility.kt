@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -67,7 +65,7 @@ object Ease {
 private enum class Fold(val label: Int) { TEXT(R.string.access_text), CONTRAST(R.string.access_contrast), MOTION(R.string.access_motion) }
 
 @Composable
-fun Accessibility(m: Model, now: LocalDateTime, accent: Color?, act: Actions) = Row(Modifier.fillMaxSize(), Arrangement.spacedBy(48.dp)) {
+fun Accessibility(m: Model, now: LocalDateTime, accent: Color?, act: Actions) {
     val locale = LocalResources.current.locale
     val auto = stringResource(R.string.language_auto)
     val on = stringResource(R.string.state_on)
@@ -82,8 +80,8 @@ fun Accessibility(m: Model, now: LocalDateTime, accent: Color?, act: Actions) = 
     fun Part(part: Fold, state: String, content: @Composable ColumnScope.() -> Unit) =
         Foldable(stringResource(part.label), state, open == part, { open = part.takeIf { open != part } }, content)
 
-    MiniHome(m, now, m.fixed ?: Moment.at(now.hour), accent, act, Modifier.width(900.dp), live = true)
-    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), Arrangement.spacedBy(14.dp)) {
+    val tall = tall()
+    Beside({ MiniHome(m, now, m.fixed ?: Moment.at(now.hour), accent, act, Modifier.width(if (tall) 480.dp else 900.dp), live = true) }) { Column(it.verticalScroll(rememberScrollState()).padding(bottom = 32.dp), Arrangement.spacedBy(14.dp)) {
         Part(Fold.TEXT, stringResource(m.size.label)) {
             Choice(Modifier.fillMaxWidth(), TextSize.entries.map { stringResource(it.label) }, m.size.ordinal) { m.write(TextSize.entries[it]) }
         }
@@ -105,7 +103,7 @@ fun Accessibility(m: Model, now: LocalDateTime, accent: Color?, act: Actions) = 
             Glyph(Icons.NEXT, 26.dp, color = Dim)
         }
         T(stringResource(R.string.access_auto), 21.sp, Modifier.padding(horizontal = 28.dp, vertical = 8.dp), Dim, lines = 4, lineHeight = 28.sp)
-    }
+    } }
 }
 
 @Composable

@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -70,7 +72,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
-// Every size is in units of a 1920x1200 canvas. MainActivity sets the density that fits it to the screen.
+// Every size is in units of a 1920x1200 canvas, or 1200x1920 upright. MainActivity sets the density that fits it to the screen.
+
+/** Set only around a picture of the Home that has to show one orientation whatever the screen does. */
+val LocalTall = compositionLocalOf<Boolean?> { null }
+
+/** From the screen and not from the setting, so the layout is right even on a tablet that refuses to turn. */
+@Composable
+fun tall() = LocalTall.current ?: LocalWindowInfo.current.containerSize.run { height > width }
+
+fun canvas(tall: Boolean) = if (tall) DpSize(1200.dp, 1920.dp) else DpSize(1920.dp, 1200.dp)
+
+@Composable
+fun canvas() = canvas(tall())
+
+/** Larger than the canvas on every side, to also cover screens with other proportions. */
+@Composable
+fun beyond() = if (tall()) DpSize(2000.dp, 3000.dp) else DpSize(3000.dp, 2000.dp)
 
 val ExpoOut: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 val PowerInOut: Easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
@@ -90,8 +108,9 @@ fun T(
     text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = Ink, weight: FontWeight = FontWeight.Normal,
     lines: Int = 1, lineHeight: TextUnit = TextUnit.Unspecified, spacing: TextUnit = TextUnit.Unspecified, fit: Boolean = false,
 ) = BasicText(
-    // In em, or the curve that enlarges the small sizes more would squeeze the lines together.
-    text, modifier, style(size, color, weight).copy(lineHeight = if (lineHeight.isSp) (lineHeight.value / size.value).em else lineHeight, letterSpacing = spacing),
+    // Balanced lines never leave a word alone at the end. The height is in em, or the curve that enlarges the small sizes
+    // more would squeeze the lines together.
+    text, modifier, style(size, color, weight).copy(lineHeight = if (lineHeight.isSp) (lineHeight.value / size.value).em else lineHeight, letterSpacing = spacing, lineBreak = if (lines > 1) LineBreak.Heading else LineBreak.Simple),
     maxLines = lines, overflow = TextOverflow.Ellipsis,
     autoSize = if (fit && LocalDensity.current.fontScale > 1f) TextAutoSize.StepBased(size * .6f, size) else null,
 )
@@ -103,12 +122,14 @@ fun Tight(scale: Float, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(own.density, own.fontScale.coerceAtMost(scale)), content)
 }
 
-/** How far the screen goes past the 1920 x 1200 canvas on each side. It is zero both ways only at 16:10. */
+/** How far the screen goes past the canvas on each side. It is zero both ways only at 16:10. */
 @Composable
 fun margin(): DpSize {
+    if (LocalTall.current != null) return DpSize.Zero
     val screen = LocalWindowInfo.current.containerSize
     val unit = LocalDensity.current.density
-    return DpSize(((screen.width / unit - 1920) / 2).coerceAtLeast(0f).dp, ((screen.height / unit - 1200) / 2).coerceAtLeast(0f).dp)
+    val canvas = canvas()
+    return DpSize(((screen.width / unit - canvas.width.value) / 2).coerceAtLeast(0f).dp, ((screen.height / unit - canvas.height.value) / 2).coerceAtLeast(0f).dp)
 }
 
 @Composable

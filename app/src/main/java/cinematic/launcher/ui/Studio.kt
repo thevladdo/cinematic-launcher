@@ -2,6 +2,7 @@ package cinematic.launcher.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -39,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,11 +48,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -66,6 +70,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cinematic.launcher.AppEntry
@@ -89,11 +94,14 @@ val CARD = Color(0xFF1B1E33)
 fun Chooser(look: Look, m: Model, now: LocalDateTime, accent: Color?, act: Actions, scene: Scene?, show: (Scene?) -> Unit) {
     if (look == Look.BACKGROUND) return Library(m, now, accent, act, scene, show)
     if (look == Look.ACCESS) return Accessibility(m, now, accent, act)
-    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(48.dp)) {
-        MiniHome(m, now, m.fixed ?: Moment.at(now.hour), accent, act, Modifier.width(1040.dp), drawer = look == Look.DRAWER)
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+    val tall = tall()
+    Beside({ MiniHome(m, now, m.fixed ?: Moment.at(now.hour), accent, act, Modifier.width(if (tall) 520.dp else 1040.dp), drawer = look == Look.DRAWER) }) {
+        Column(it.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
             when (look) {
-                Look.TOP -> Top.entries.forEach { Option(it.label, it.why, m.top == it) { m.dress(it) } }
+                Look.TOP -> {
+                    Top.entries.forEach { Option(it.label, it.why, m.top == it && !(tall && m.reel)) { m.roll(false); m.dress(it) } }
+                    if (tall) Option(R.string.bottom_reel, R.string.top_reel_why, m.reel) { m.roll(true) }
+                }
                 Look.BOTTOM -> Bottom.entries.forEach { Option(it.label, it.why, m.bottom == it) { m.dress(it) } }
                 else -> Shelves.entries.forEach { Option(it.label, it.why, m.shelves == it) { m.dress(it) } }
             }
@@ -101,8 +109,15 @@ fun Chooser(look: Look, m: Model, now: LocalDateTime, accent: Color?, act: Actio
     }
 }
 
+/** A picture of the Home with its controls next to it, or below it upright. */
 @Composable
-private fun Option(title: Int, detail: Int, on: Boolean, pick: () -> Unit) {
+fun Beside(picture: @Composable () -> Unit, controls: @Composable (Modifier) -> Unit) {
+    if (tall()) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(36.dp), Alignment.CenterHorizontally) { picture(); controls(Modifier.weight(1f, false).fillMaxWidth()) }
+    else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(48.dp), if (LocalFramed.current) Alignment.CenterVertically else Alignment.Top) { picture(); controls(Modifier.weight(1f)) }
+}
+
+@Composable
+fun Option(title: Int, detail: Int, on: Boolean, badge: String? = null, pick: () -> Unit) {
     val fill by animateColorAsState(if (on) Color(0xFF30355A) else CARD, tween(320), label = "fill")
     val dot by animateColorAsState(if (on) Ink else Color.Transparent, tween(320), label = "dot")
     Row(
@@ -110,7 +125,10 @@ private fun Option(title: Int, detail: Int, on: Boolean, pick: () -> Unit) {
         Arrangement.spacedBy(20.dp), Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            T(stringResource(title), 27.sp, weight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(stringResource(title), 27.sp, weight = FontWeight.Medium)
+                if (badge != null) T(badge, 18.sp, Modifier.background(Ink, CircleShape).padding(14.dp, 4.dp), Paper, FontWeight.Medium)
+            }
             T(stringResource(detail), 20.sp, color = if (on) Soft else Dim, lines = 5, lineHeight = 26.sp)
         }
         Box(Modifier.size(28.dp).border(2.dp, if (on) Ink else Dim, CircleShape).padding(7.dp).background(dot, CircleShape))
@@ -123,12 +141,33 @@ private fun sample(row: List<AppEntry>, month: YearMonth): Map<LocalDate, Map<St
     return (1..24).associate { d -> month.atDay(d) to row.take(4).filter { r.nextInt(10) < 4 }.associate { it.pkg to (20L + r.nextInt(100)) * 60_000 } }
 }
 
-/** The real Home, scaled down and out of reach of fingers and screen readers. */
+/** Puts the pictures of the Home inside a tablet, to tell their background from the one behind them. */
+val LocalFramed = staticCompositionLocalOf { false }
+
+private val BEZEL = 18.dp
+
+/** Size of a tablet lying down whose screen is 960 wide. */
+val TABLET = DpSize(960.dp, 600.dp) + DpSize(BEZEL * 2, BEZEL * 2)
+
+private fun Modifier.bezel(upright: Boolean) = background(Color(0xFF050508), RoundedCornerShape(36.dp + BEZEL)).border(2.dp, Color(0xFF3A3D4E), RoundedCornerShape(36.dp + BEZEL)).drawBehind {
+    val at = BEZEL.toPx() / 2
+    drawCircle(Color(0xFF262833), 3.5.dp.toPx(), if (upright) Offset(at, center.y) else Offset(center.x, at))
+}.padding(BEZEL)
+
+/** The real Home, scaled down and out of reach of fingers and screen readers. [upright] is the orientation it shows, whatever the screen does. */
 @Composable
 fun MiniHome(
     m: Model, now: LocalDateTime, light: Moment, accent: Color?, act: Actions, modifier: Modifier, drawer: Boolean = false, live: Boolean = false, pace: Int = 900,
-    scene: Scene = m.scene,
-) = BoxWithConstraints(modifier.aspectRatio(1.6f).clip(RoundedCornerShape(36.dp)).clearAndSetSemantics { }, Alignment.Center) {
+    scene: Scene = m.scene, upright: Boolean = tall(), front: Int = 0,
+) = CompositionLocalProvider(LocalTall provides upright.takeIf { it || tall() }) {
+    Picture(m, now, light, accent, act, if (LocalFramed.current) modifier.bezel(upright) else modifier, drawer, live, pace, scene, upright, front)
+}
+
+@Composable
+private fun Picture(
+    m: Model, now: LocalDateTime, light: Moment, accent: Color?, act: Actions, modifier: Modifier, drawer: Boolean, live: Boolean, pace: Int,
+    scene: Scene, upright: Boolean, front: Int,
+) = BoxWithConstraints(modifier.aspectRatio(if (upright) .625f else 1.6f).clip(RoundedCornerShape(36.dp)).clearAndSetSemantics { }, Alignment.Center) {
     val e = remember { Entrance { 10f } }
     val row = m.row.mapNotNull(m::app)
     val watched = row.filter { brandOf(it.pkg)?.diary != true }
@@ -136,13 +175,15 @@ fun MiniHome(
     val enough = m.days.count { (d, apps) -> YearMonth.from(d) == month && watched.any { (apps[it.pkg] ?: 0L) >= HALF_HOUR } } > 4
     val days = if (enough) m.days else remember(watched, month) { sample(watched, month) }
     val months = if (enough) m.months.orEmpty() else mapOf(month to days.values.flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() })
-    Box(Modifier.requiredSize(1920.dp, 1200.dp).scale(maxWidth / 1920.dp)) {
+    val canvas = canvas()
+    Box(Modifier.requiredSize(canvas).scale(maxWidth / canvas.width)) {
         Backdrop(scene, m.photo, light, accent, live, e, { 0f }, { 0f }, pace)
         if (drawer) {
             Box(Modifier.fillMaxSize().background(Color(0x7304050B)))
-            Box(Modifier.offset(36.dp, 92.dp).size(1848.dp, 1160.dp).clip(RoundedCornerShape(52.dp)).background(SHEET)) {
-                T(stringResource(R.string.search_app), 56.sp, Modifier.offset(136.dp, 48.dp), Dim, FontWeight.Medium, spacing = (-1.6).sp)
-                Glyph(Icons.SEARCH, 42.dp, Modifier.offset(72.dp, 62.dp), Dim)
+            val edge = if (upright) 60.dp else 72.dp
+            Box((if (upright) Modifier.offset(y = 150.dp).size(1200.dp, 1830.dp) else Modifier.offset(36.dp, 92.dp).size(1848.dp, 1160.dp)).clip(RoundedCornerShape(52.dp)).background(SHEET)) {
+                T(stringResource(R.string.search_app), 56.sp, Modifier.offset(edge + 64.dp, 48.dp), Dim, FontWeight.Medium, spacing = (-1.6).sp)
+                Glyph(Icons.SEARCH, 42.dp, Modifier.offset(edge, 62.dp), Dim)
                 Crossfade(m.shelves, Modifier.fillMaxSize(), tween(420), label = "drawer") {
                     Box(Modifier.fillMaxSize()) {
                         if (it == Shelves.CINEMA) CinemaShelves(m, m.apps, true, false, Modifier, { _, _ -> }, { _, _ -> })
@@ -151,11 +192,15 @@ fun MiniHome(
                 }
             }
         } else {
-            Header(m, now, e, act)
+            val deck = deck(m)
+            Header(m, now, e, act, deck)
             HoursPanel(
-                m.bottom, watched, months, days, null, if (enough) now.toLocalDate() else month.atDay(24), e, Modifier.offset(200.dp, 842.dp).size(1676.dp, 290.dp), {}, {},
+                deck, m.bottom, watched, months, days, null, if (enough) now.toLocalDate() else month.atDay(24), e, Modifier.offset(deck.hours.left.dp, deck.hours.top.dp).size(deck.hours.width.dp, deck.hours.height.dp), {}, {},
             )
-            AppRow(m, remember { RowState() }, e, false, {}, {})
+            val cards = remember { RowState() }
+            LaunchedEffect(front) { cards.pos.animateTo(front.toFloat(), tween(900, easing = ExpoOut)) }
+            AppRow(m, cards, deck, e, false, {}, {})
+            if (upright) Rail(deck, e, light, m, act, false, { 0f }, emptyList(), {}, {}, {})
         }
     }
     Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } })
@@ -166,10 +211,10 @@ private fun Library(m: Model, now: LocalDateTime, accent: Color?, act: Actions, 
     val known = remember { mutableStateOf(m.photo) }
     LaunchedEffect(m.photo) { if (m.photo != known.value) { known.value = m.photo; show(Scene.PHOTO) } }
     AnimatedContent(
-        scene, Modifier.fillMaxSize(),
+        scene, Modifier.fillMaxWidth(),
         {
-            if (Ease.fades) FADE else if (targetState != null) (fadeIn(tween(420, 90)) + scaleIn(tween(620, 60, ExpoOut), .92f)) togetherWith (fadeOut(tween(200)) + scaleOut(tween(300), 1.04f))
-            else (fadeIn(tween(420, 90)) + scaleIn(tween(620, 60, ExpoOut), 1.05f)) togetherWith (fadeOut(tween(200)) + scaleOut(tween(300), .95f))
+            (if (Ease.fades) FADE else if (targetState != null) (fadeIn(tween(420, 90)) + scaleIn(tween(620, 60, ExpoOut), .92f)) togetherWith (fadeOut(tween(200)) + scaleOut(tween(300), 1.04f))
+            else (fadeIn(tween(420, 90)) + scaleIn(tween(620, 60, ExpoOut), 1.05f)) togetherWith (fadeOut(tween(200)) + scaleOut(tween(300), .95f))) using SizeTransform(clip = false) { _, _ -> tween(620, 60, ExpoOut) }
         }, label = "library",
     ) { opened ->
         if (opened != null) Daylight(opened, m, now, accent, act) { show(null) }
@@ -202,7 +247,8 @@ private fun Tile(s: Scene, m: Model, light: Moment, accent: Color?, askPhoto: ()
     BoxWithConstraints(modifier.press(depth = .97f, onClick = pick).semantics(mergeDescendants = true) { selected = on }.clip(shape).background(CARD), Alignment.Center) {
         if (blank) Glyph(Icons.PLUS, 72.dp, color = Soft)
         else {
-            Box(Modifier.requiredSize(1920.dp, 1200.dp).scale(maxOf(maxWidth / 1920.dp, maxHeight / 1200.dp))) { Backdrop(s, m.photo, light, accent, false, still, { 0f }, { 0f }, plain = true) }
+            val canvas = canvas()
+            Box(Modifier.requiredSize(canvas).scale(maxOf(maxWidth / canvas.width, maxHeight / canvas.height))) { Backdrop(s, m.photo, light, accent, false, still, { 0f }, { 0f }, plain = true) }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.5f to Color.Transparent, 1f to Color(0xB3080B1A))))
         }
         if (s == Scene.PHOTO && !blank) Row(
@@ -287,9 +333,9 @@ private fun Daylight(s: Scene, m: Model, now: LocalDateTime, accent: Color?, act
         }
     }
 
-    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(48.dp)) {
-        MiniHome(m, if (s == Scene.PHOTO || chosen != null) now else now.withHour(hour).withMinute(0), light, accent, act, Modifier.width(1040.dp), live = true, scene = s)
-        Column(Modifier.weight(1f).height(650.dp), Arrangement.spacedBy(20.dp)) {
+    val tall = tall()
+    Beside({ MiniHome(m, if (s == Scene.PHOTO || chosen != null) now else now.withHour(hour).withMinute(0), light, accent, act, Modifier.width(if (tall) 520.dp else 1040.dp), live = true, scene = s) }) {
+        Column(if (tall) it.padding(bottom = 20.dp) else it.height(650.dp), Arrangement.spacedBy(20.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) { About() }
             if (m.scene == s && (s == Scene.PHOTO || m.fixed == chosen)) InUse(Modifier.padding(vertical = 14.dp))
             else Pill(stringResource(R.string.background_use), solid = true) { m.paint(s); if (s != Scene.PHOTO) m.light(chosen); done() }

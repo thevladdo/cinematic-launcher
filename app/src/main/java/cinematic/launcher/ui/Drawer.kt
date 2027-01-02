@@ -88,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,17 +101,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
-const val SHEET_TRAVEL = 1180f
-
 class DrawerState(private val scope: CoroutineScope) {
     /** 0 closed, 1 open. */
     val p = Animatable(0f)
     var picking by mutableStateOf(false)
+    var travel = 1180f
 
     // Undispatched, so the value is already up to date when the finger lifts.
     fun drag(units: Float) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            p.snapTo((p.value - units / SHEET_TRAVEL).coerceIn(0f, 1f))
+            p.snapTo((p.value - units / travel).coerceIn(0f, 1f))
             if (p.value == 0f) picking = false
         }
     }
@@ -169,21 +169,25 @@ private fun Sheet(m: Model, s: DrawerState, visible: () -> Boolean, open: (AppEn
             }
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (s.p.value >= 1f) return Velocity.Zero
-                s.settle(-available.y / unit / SHEET_TRAVEL); return available
+                s.settle(-available.y / unit / s.travel); return available
             }
         }
     }
 
+    val tall = tall()
+    val margin = margin()
+    val edge = if (tall) 60.dp + margin.width else 72.dp
     Box(
-        Modifier.offset(36.dp, 92.dp).wrapContentSize(Alignment.TopStart, unbounded = true).size(1848.dp, 1500.dp)
-            .graphicsLayer { if (Ease.fades) alpha = s.p.value.coerceIn(0f, 1f) else translationY = (1 - s.p.value) * SHEET_TRAVEL.dp.toPx() }
+        (if (tall) Modifier.offset(-margin.width, 150.dp) else Modifier.offset(36.dp, 92.dp)).wrapContentSize(Alignment.TopStart, unbounded = true)
+            .size(if (tall) 1200.dp + margin.width * 2 else 1848.dp, if (tall) 2300.dp else 1500.dp)
+            .graphicsLayer { if (Ease.fades) alpha = s.p.value.coerceIn(0f, 1f) else translationY = (1 - s.p.value) * s.travel.dp.toPx() }
             .clip(RoundedCornerShape(52.dp)).background(SHEET).semantics { paneTitle = name }
-            .draggable(rememberDraggableState { s.drag(it / unit) }, Orientation.Vertical, onDragStopped = { s.settle(-it / unit / SHEET_TRAVEL) }),
+            .draggable(rememberDraggableState { s.drag(it / unit) }, Orientation.Vertical, onDragStopped = { s.settle(-it / unit / s.travel) }),
     ) {
         Box(Modifier.align(Alignment.TopCenter).offset(y = 18.dp).size(72.dp, 6.dp).background(Color(0x59FFFFFF), RoundedCornerShape(3.dp)))
         val big = style(56.sp, weight = FontWeight.Medium).copy(letterSpacing = (-1.6).sp)
         BasicTextField(
-            query, { query = it }, Modifier.offset(72.dp, 48.dp).width(1400.dp).semantics { contentDescription = ask }, textStyle = big, singleLine = true, cursorBrush = SolidColor(Ink),
+            query, { query = it }, Modifier.offset(edge, 48.dp).width(if (tall) 860.dp else 1400.dp).semantics { contentDescription = ask }, textStyle = big, singleLine = true, cursorBrush = SolidColor(Ink),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions { if (query.isBlank()) focus.clearFocus() else shown.firstOrNull()?.let { tap(it, Rect.Zero) } },
             decorationBox = { inner ->
@@ -196,21 +200,21 @@ private fun Sheet(m: Model, s: DrawerState, visible: () -> Boolean, open: (AppEn
                 }
             },
         )
-        T(pluralStringResource(R.plurals.apps_count, m.apps.size, m.apps.size), 23.sp, Modifier.align(Alignment.TopEnd).offset((-72).dp, 72.dp), Dim)
-        if (shown.isEmpty()) T(stringResource(R.string.no_app_found), 25.sp, Modifier.offset(72.dp, 200.dp), Soft)
+        T(pluralStringResource(R.plurals.apps_count, m.apps.size, m.apps.size), 23.sp, Modifier.align(Alignment.TopEnd).offset(-edge, 72.dp), Dim)
+        if (shown.isEmpty()) T(stringResource(R.string.no_app_found), 25.sp, Modifier.offset(edge, 200.dp), Soft)
         val hold = { a: AppEntry, r: Rect -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = a to r }
         if (m.shelves == Shelves.CINEMA) CinemaShelves(m, shown, query.isBlank(), s.picking, Modifier.nestedScroll(pull), ::tap, hold, visible)
         else ClassicIndex(m, shown, s.picking, { query = "" }, ::tap, hold, visible)
     }
 
     menu?.let { (a, r) ->
-        Box(Modifier.requiredSize(3000.dp, 2000.dp).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); menu = null } })
-        val margin = margin()
+        Box(Modifier.requiredSize(beyond()).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); menu = null } })
+        val canvas = canvas()
         val grow = remember(a) { Animatable(0f) }
         LaunchedEffect(a) { grow.animateTo(1f, spring(.72f, 480f)) }
-        val x = (r.center.x / unit - margin.width.value - 190).coerceIn(60f, 1480f)
+        val x = (r.center.x / unit - margin.width.value - 190).coerceIn(60f, canvas.width.value - 440)
         val bottom = r.bottom / unit - margin.height.value
-        val y = if (bottom > 980) r.top / unit - margin.height.value - 190 else bottom + 8
+        val y = if (bottom > canvas.height.value - 220) r.top / unit - margin.height.value - 190 else bottom + 8
         Column(
             Modifier.offset(x.dp, y.dp).width(380.dp)
                 .graphicsLayer { alpha = grow.value.coerceIn(0f, 1f); scaleX = .8f + .2f * grow.value; scaleY = scaleX }
@@ -235,20 +239,33 @@ fun CinemaShelves(
     val list = rememberLazyGridState()
     val films = if (sorted) shown.filter { brandOf(it.pkg)?.diary == false }.sortedBy { a -> brands.indexOfFirst { a.pkg in it.packages } } else emptyList()
     val rest = shown - films.toSet()
+    val tall = tall()
+    val margin = margin()
+    val columns = if (tall) 6 else 10
+    val side = if (tall) 44.dp + margin.width else 56.dp
+    // Upright the covers are large, and on two rows, as long as the other apps still fit below them.
+    val large = tall && rest.size <= columns * 4
+    val double = large && films.size > 3
     val fan = remember { Animatable(0f) }
     OnShown(visible) { if (it) fan.animateTo(1.4f, tween(1400, easing = LinearEasing)) else { fan.snapTo(0f); list.scrollToItem(0) } }
     val e = remember { Entrance { fan.value } }
     LazyVerticalGrid(
-        GridCells.Fixed(10), modifier.offset(y = 146.dp).size(1848.dp, 962.dp + margin().height), list,
-        contentPadding = PaddingValues(56.dp, 20.dp, 56.dp, 60.dp), verticalArrangement = Arrangement.spacedBy(30.dp),
+        GridCells.Fixed(columns), modifier.offset(y = 146.dp).size(if (tall) 1200.dp + margin.width * 2 else 1848.dp, (if (tall) 1624.dp else 962.dp) + margin.height), list,
+        contentPadding = PaddingValues(side, 20.dp, side, 60.dp), verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
         if (films.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "films") {
-            Column(Modifier.layout { it, c -> it.measure(c.copy(minWidth = c.maxWidth + 112.dp.roundToPx(), maxWidth = c.maxWidth + 112.dp.roundToPx())).run { layout(c.maxWidth, height) { place(-56.dp.roundToPx(), 0) } } }) {
-                T(stringResource(R.string.shelf_films), 28.sp, Modifier.padding(start = 72.dp, bottom = 20.dp).enter(e, 0f, .6f).semantics { heading() }, weight = FontWeight.Medium)
-                LazyRow(contentPadding = PaddingValues(horizontal = 72.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    itemsIndexed(films, key = { _, a -> a.component.flattenToShortString() }) { i, a ->
-                        Cover(m, a, inRow = picking && a.pkg in m.row, Modifier.enter(e, .06f + i.coerceAtMost(6) * .05f, .8f, dx = 90.dp, from = .94f), tap, hold)
-                    }
+            Column(Modifier.layout { it, c -> it.measure(c.copy(minWidth = c.maxWidth + 2 * side.roundToPx(), maxWidth = c.maxWidth + 2 * side.roundToPx())).run { layout(c.maxWidth, height) { place(-side.roundToPx(), 0) } } }) {
+                T(stringResource(R.string.shelf_films), 28.sp, Modifier.padding(start = side + 16.dp, bottom = 20.dp).enter(e, 0f, .6f).semantics { heading() }, weight = FontWeight.Medium)
+                val wide = if (large) 524.dp else 336.dp
+                val gap = if (large) 32.dp else 20.dp
+
+                @Composable
+                fun Film(i: Int, a: AppEntry) = Cover(m, a, wide, inRow = picking && a.pkg in m.row, Modifier.enter(e, .06f + i.coerceAtMost(6) * .05f, .8f, dx = 90.dp, from = .94f), tap, hold)
+                val edges = PaddingValues(horizontal = side + 16.dp)
+                if (double) LazyHorizontalGrid(GridCells.Fixed(2), Modifier.height(wide * COVER * 2 + gap), contentPadding = edges, horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    itemsIndexed(films, key = { _, a -> a.component.flattenToShortString() }) { i, a -> Film(i, a) }
+                } else LazyRow(contentPadding = edges, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    itemsIndexed(films, key = { _, a -> a.component.flattenToShortString() }) { i, a -> Film(i, a) }
                 }
             }
         }
@@ -257,28 +274,28 @@ fun CinemaShelves(
         }
         itemsIndexed(rest, key = { _, a -> a.component.flattenToShortString() }) { i, a ->
             AppCell(
-                a, inRow = picking && a.pkg in m.row, Modifier.animateItem().enter(e, .2f + (i / 10).coerceAtMost(4) * .06f + abs(i % 10 - 4.5f) * .02f, .8f, dy = 90.dp, from = .9f), { tap(a, it) }, { hold(a, it) },
+                a, inRow = picking && a.pkg in m.row, Modifier.animateItem().enter(e, .2f + (i / columns).coerceAtMost(4) * .06f + abs(i % columns - (columns - 1) / 2f) * .02f, .8f, dy = 90.dp, from = .9f), { tap(a, it) }, { hold(a, it) },
             )
         }
     }
 }
 
+private const val COVER = 184 / 336f
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Cover(m: Model, a: AppEntry, inRow: Boolean, modifier: Modifier, tap: (AppEntry, Rect) -> Unit, hold: (AppEntry, Rect) -> Unit) {
+private fun Cover(m: Model, a: AppEntry, wide: Dp, inRow: Boolean, modifier: Modifier, tap: (AppEntry, Rect) -> Unit, hold: (AppEntry, Rect) -> Unit) {
     var where by remember { mutableStateOf(Rect.Zero) }
     val source = remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
     val s by animateFloatAsState(if (down) .95f else 1f, spring(.7f, 520f), label = "cover")
     Box(
-        modifier.size(336.dp, 184.dp).graphicsLayer { scaleX = s; scaleY = s; alpha = if (inRow) .4f else 1f }.onGloballyPositioned { where = it.boundsInRoot() }
+        modifier.size(wide, wide * COVER).graphicsLayer { scaleX = s; scaleY = s; alpha = if (inRow) .4f else 1f }.onGloballyPositioned { where = it.boundsInRoot() }
             .combinedClickable(source, null, onLongClickLabel = stringResource(R.string.app_options), onLongClick = { hold(a, where) }, onClick = { tap(a, where) })
-            .semantics { contentDescription = a.label }.clip(RoundedCornerShape(28.dp)),
+            .semantics { contentDescription = a.label }.clip(RoundedCornerShape(wide / 12)),
         Alignment.Center,
-    ) { Box(Modifier.requiredSize(CARD_W.dp, CARD_H.dp).scale(336 / CARD_W)) { Face(m, a, false, Modifier.fillMaxSize()) } }
+    ) { Box(Modifier.requiredSize(CARD_W.dp, CARD_H.dp).scale(wide.value / CARD_W)) { Face(m, a, false, Modifier.fillMaxSize()) } }
 }
-
-private const val LINES = 15
 
 @Composable
 fun ClassicIndex(
@@ -286,17 +303,20 @@ fun ClassicIndex(
 ) {
     val haptic = LocalHapticFeedback.current
     val list = rememberLazyGridState()
+    val tall = tall()
+    val margin = margin()
+    val lines = if (tall) 26 else 15
     var letter by remember { mutableStateOf<Char?>(null) }
     val sorted = remember(shown) { shown.sortedBy { alphabet.indexOf(initial(it)) } }
     val initials = remember(m.apps) { m.apps.map(::initial).toSet() }
     LaunchedEffect(letter) {
-        letter?.let { l -> list.animateScrollToItem(sorted.indexOfFirst { initial(it) == l }.coerceAtLeast(0) / LINES * LINES) }
+        letter?.let { l -> list.animateScrollToItem(sorted.indexOfFirst { initial(it) == l }.coerceAtLeast(0) / lines * lines) }
     }
     val fan = remember { Animatable(0f) }
     OnShown(visible) { if (it) fan.animateTo(1.4f, tween(1400, easing = LinearEasing)) else { fan.snapTo(0f); list.scrollToItem(0) } }
     val e = remember { Entrance { fan.value } }
     Column(
-        Modifier.offset(68.dp, 176.dp).size(306.dp, 880.dp + margin().height).pointerInput(m.apps) {
+        (if (tall) Modifier.offset(56.dp + margin.width, 176.dp).size(270.dp, 980.dp) else Modifier.offset(68.dp, 176.dp).size(306.dp, 880.dp + margin.height)).pointerInput(m.apps) {
             awaitEachGesture {
                 fun pick(at: Offset) {
                     val x = (at.x / size.width * 3).toInt().coerceIn(0, 2)
@@ -333,12 +353,12 @@ fun ClassicIndex(
         }
     }
     LazyHorizontalGrid(
-        GridCells.Fixed(LINES), Modifier.offset(430.dp, 160.dp).size(1418.dp, 920.dp + margin().height).clipToBounds(), list, contentPadding = PaddingValues(end = 60.dp),
+        GridCells.Fixed(lines), (if (tall) Modifier.offset(366.dp + margin.width, 160.dp).size(834.dp + margin.width, 1590.dp + margin.height) else Modifier.offset(430.dp, 160.dp).size(1418.dp, 920.dp + margin.height)).clipToBounds(), list, contentPadding = PaddingValues(end = 60.dp),
     ) {
         itemsIndexed(sorted, key = { _, a -> a.component.flattenToShortString() }) { i, a ->
             AppLine(
                 a, initial(a).takeIf { i == 0 || initial(sorted[i - 1]) != it }, letter?.let { it == initial(a) }, inRow = picking && a.pkg in m.row,
-                Modifier.animateItem().enter(e, .05f + (i / LINES).coerceAtMost(3) * .08f + i % LINES * .012f, .8f, dx = 60.dp), { tap(a, it) }, { hold(a, it) },
+                Modifier.animateItem().enter(e, .05f + (i / lines).coerceAtMost(3) * .08f + i % lines * .012f, .8f, dx = 60.dp), { tap(a, it) }, { hold(a, it) },
             )
         }
     }

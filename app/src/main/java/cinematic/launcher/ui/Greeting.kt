@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cinematic.launcher.Model
 import cinematic.launcher.R
 import cinematic.launcher.data.Lang
 import java.util.Locale
@@ -62,10 +61,11 @@ fun Greeting(own: Lang, next: () -> Unit) = Box(Modifier.fillMaxSize().press(str
         }
     }
     val word = words[at]
+    val size = if (tall()) 200 else 330
     Row(Modifier.offset(y = (-40).dp).clearAndSetSemantics { contentDescription = word }) {
         word.forEachIndexed { i, c ->
             T(
-                c.toString(),
+                c.toString(), size,
                 Modifier.graphicsLayer {
                     val wait = .5f * i / word.length
                     val focus = ExpoOut.transform(((sharp.value - wait) * 2).coerceIn(0f, 1f))
@@ -87,11 +87,11 @@ fun Greeting(own: Lang, next: () -> Unit) = Box(Modifier.fillMaxSize().press(str
 }
 
 @Composable
-private fun T(letter: String, modifier: Modifier) = T(letter, 330.sp, modifier, weight = FontWeight.Medium, lineHeight = 400.sp, spacing = (-12).sp)
+private fun T(letter: String, size: Int, modifier: Modifier) = T(letter, size.sp, modifier, weight = FontWeight.Medium, lineHeight = (size * 40 / 33).sp, spacing = (-size * 2 / 55).sp)
 
 @Composable
 fun Languages(own: Lang, e: Entrance, pick: (Lang) -> Unit) = Box(Modifier.fillMaxSize(), Alignment.CenterStart) {
-    Column(Modifier.padding(start = 180.dp), Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(start = if (tall()) 96.dp else 180.dp), Arrangement.spacedBy(6.dp)) {
         Lang.APP.forEachIndexed { i, l ->
             val on = l == own
             Row(

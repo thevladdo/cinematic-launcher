@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
 import cinematic.launcher.R
 import java.io.File
@@ -75,9 +74,9 @@ enum class Scene(val label: Int, val code: String?) {
 fun veil(bright: Float) = (1 - .40f / bright.coerceAtLeast(.01f)).coerceIn(0f, .64f)
 
 /** Brightness that only one pixel in ten exceeds. */
-private fun brightness(img: ImageBitmap): Float {
+fun brightness(img: ImageBitmap, rows: IntRange = 0..19): Float {
     val s = img.asAndroidBitmap().scale(32, 20)
-    val px = IntArray(32 * 20).also { s.getPixels(it, 0, 32, 0, 0, 32, 20) }
+    val px = IntArray(32 * rows.count()).also { s.getPixels(it, 0, 32, 0, rows.first, 32, rows.count()) }
     return px.map { (.30f * AColor.red(it) + .59f * AColor.green(it) + .11f * AColor.blue(it)) / 255 }.sorted()[px.size * 9 / 10]
 }
 
@@ -152,8 +151,9 @@ private val DAWN = Color(0xFF02285C)
 /** A shader background. It is computed on a small area and scaled up: the surfaces are soft and the grain hides the rest. */
 @Composable
 private fun Painted(code: String, l: Light, time: State<Float>, e: Entrance, scroll: () -> Float, drawer: () -> Float) {
-    val shader = remember { RuntimeShader(code) }
-    val brush = remember { ShaderBrush(shader) }
+    val tall = tall()
+    val shader = remember(tall) { RuntimeShader(if (tall) code.replace(CALM, CALM_UPRIGHT) else code) }
+    val brush = remember(shader) { ShaderBrush(shader) }
     val grain = remember { ShaderBrush(ImageShader(dust, TileMode.Repeated, TileMode.Repeated)) }
     BoxWithConstraints(
         Modifier.fillMaxSize().graphicsLayer { alpha = e.p(0f, 2.6f) }.drawWithContent {
@@ -162,9 +162,10 @@ private fun Painted(code: String, l: Light, time: State<Float>, e: Entrance, scr
         },
         Alignment.Center,
     ) {
-        val cover = maxOf(maxWidth / 720.dp, maxHeight / 450.dp) * 1.02f
+        val area = canvas() * .375f
+        val cover = maxOf(maxWidth / area.width, maxHeight / area.height) * 1.02f
         Canvas(
-            Modifier.requiredSize(720.dp, 450.dp).graphicsLayer {
+            Modifier.requiredSize(area).graphicsLayer {
                 // Offscreen keeps the finished drawing, which only runs again when time, colours or position change.
                 compositingStrategy = CompositingStrategy.Offscreen
                 scaleX = cover; scaleY = cover

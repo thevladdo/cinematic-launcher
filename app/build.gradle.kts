@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// From Android 15, turning the screen makes the texts without a language lose to the tablet's second language: with
+// English first and Italian second, the app turned Italian. So English also gets a folder of its own.
+val english = layout.buildDirectory.dir("english")
+val copyEnglish by tasks.registering(Sync::class) {
+    from("src/main/res/values/strings.xml") { into("values-en") }
+    into(english)
+}
+tasks.named("preBuild") { dependsOn(copyEnglish) }
+
 android {
     namespace = "cinematic.launcher"
     compileSdk = 36
@@ -12,8 +21,8 @@ android {
         applicationId = "cinematic.launcher"
         minSdk = 33
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.1.4"
+        versionCode = 7
+        versionName = "1.2"
     }
     // Play Protect blocks any APK from a browser that declares an accessibility service, so only the gestures edition has it.
     // Both share the id and the key: each one installs over the other and keeps its data.
@@ -40,6 +49,7 @@ android {
     buildFeatures { compose = true }
     // The font and icon licenses have to travel with every copy of the app.
     sourceSets["main"].assets.srcDir(rootDir.resolve("licenses"))
+    sourceSets["main"].res.srcDir(english)
     androidResources {
         // Same as Lang.APP in data/News.kt. Android also lists them in the app's language settings.
         localeFilters += listOf("en", "it", "ro", "fr", "es")

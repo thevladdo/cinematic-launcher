@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,9 +108,10 @@ fun SettingsPanel(
     var scene by remember { mutableStateOf<Scene?>(null) }
     fun back() { if (scene != null) scene = null else page = null }
     BackHandler(page != null) { back() }
-    Box(Modifier.offset(150.dp).size(1770.dp, 1200.dp).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); close() } })
+    val tall = tall()
+    Box((if (tall) Modifier.size(1200.dp, 1740.dp) else Modifier.offset(150.dp).size(1770.dp, 1200.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); close() } })
     val name = stringResource(R.string.settings)
-    Column(Modifier.sheet(p, TransformOrigin(0f, .66f)).semantics { paneTitle = name }) {
+    Column(Modifier.sheet(p, tall, if (tall) TransformOrigin(.66f, 1f) else TransformOrigin(0f, .66f)).semantics { paneTitle = name }) {
         Row(Modifier.fillMaxWidth().padding(start = 64.dp, top = 24.dp, end = 32.dp, bottom = 20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             AnimatedContent(page, transitionSpec = { fadeIn(tween(320, 90)) togetherWith fadeOut(tween(160)) }, label = "title") { look ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -142,20 +144,27 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
     var menu by remember { mutableStateOf(false) }
     var field by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 32.dp, end = 32.dp, bottom = 32.dp), Arrangement.spacedBy(20.dp)) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) {
+        Halves(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 32.dp, end = 32.dp, bottom = 32.dp)) {
+            Column(it, Arrangement.spacedBy(20.dp)) {
                 Section(stringResource(R.string.look)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                         val still = remember { Entrance { 10f } }
-                        Box(Modifier.size(176.dp, 110.dp).clip(RoundedCornerShape(20.dp)), Alignment.Center) {
-                            Box(Modifier.requiredSize(1920.dp, 1200.dp).scale(176 / 1920f)) {
+                        val canvas = canvas()
+                        val small = 110.dp / minOf(canvas.width, canvas.height)
+                        Box(Modifier.size(canvas * small).clip(RoundedCornerShape(20.dp)), Alignment.Center) {
+                            Box(Modifier.requiredSize(canvas).scale(small)) {
                                 Backdrop(m.scene, m.photo, m.fixed ?: Moment.at(now.hour), accent, false, still, { 0f }, { 0f }, plain = true)
                             }
                         }
                         Titled(stringResource(R.string.background), stringResource(m.scene.label), Modifier.weight(1f))
                         Pill(stringResource(R.string.background_change)) { open(Look.BACKGROUND) }
                     }
-                    listOf(Look.TOP to m.top.label, Look.BOTTOM to m.bottom.label, Look.DRAWER to m.shelves.label).forEach { (look, chosen) ->
+                    Line()
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Titled(stringResource(R.string.orientation), stringResource(R.string.orientation_why), Modifier.weight(1f))
+                        Choice(Modifier.width(330.dp), listOf(stringResource(R.string.orientation_wide), stringResource(R.string.orientation_tall)), if (m.tall) 1 else 0) { m.stand(it == 1) }
+                    }
+                    listOfNotNull(Look.TOP to m.front, (Look.BOTTOM to m.bottom.label).takeIf { !m.reeling }, Look.DRAWER to m.shelves.label).forEach { (look, chosen) ->
                         Line()
                         Row(Modifier.fillMaxWidth().press(depth = .98f) { open(look) }, Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
                             T(stringResource(look.label), 24.sp, Modifier.weight(1f), weight = FontWeight.Medium)
@@ -180,7 +189,7 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                 }
                 Section(stringResource(R.string.updates)) { Updates(m, act) }
             }
-            Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) {
+            Column(it, Arrangement.spacedBy(20.dp)) {
                 Section(stringResource(R.string.home)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                         val why = if (!m.auto) R.string.order_manual_why else if (m.months == null) R.string.order_needs_hours else R.string.order_auto_why
@@ -194,12 +203,12 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
                     }
                 }
                 Section(stringResource(R.string.news)) {
-                    val shown = m.top == Top.PANELS
+                    val shown = m.panels
                     if (!shown) Row(
                         Modifier.fillMaxWidth().background(Color(0x1FFFB35C), RoundedCornerShape(24.dp)).padding(start = 24.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
                         Arrangement.spacedBy(20.dp), Alignment.CenterVertically,
                     ) {
-                        T(stringResource(R.string.news_off, stringResource(R.string.top_panels), stringResource(m.top.label)), 21.sp, Modifier.weight(1f), lines = 3, lineHeight = 28.sp)
+                        T(stringResource(R.string.news_off, stringResource(R.string.top_panels), stringResource(m.front)), 21.sp, Modifier.weight(1f), lines = 3, lineHeight = 28.sp)
                         Pill(stringResource(R.string.news_off_change)) { open(Look.TOP) }
                     }
                     Box {
@@ -245,6 +254,14 @@ private fun General(m: Model, permissions: List<Setting>, leave: () -> Unit, now
         LanguageMenu(menu, field, m, locale) { menu = false }
     }
 }
+
+private val Model.front get() = if (reeling) R.string.bottom_reel else top.label
+
+/** Two halves side by side, or one below the other upright. */
+@Composable
+private fun Halves(modifier: Modifier, content: @Composable (Modifier) -> Unit) =
+    if (tall()) Column(modifier, Arrangement.spacedBy(20.dp)) { content(Modifier.fillMaxWidth()) }
+    else Row(modifier, Arrangement.spacedBy(20.dp)) { content(Modifier.weight(1f)) }
 
 @Composable
 fun Section(title: String, detail: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(
@@ -302,13 +319,15 @@ private fun LanguageMenu(open: Boolean, field: LayoutCoordinates?, m: Model, loc
     BackHandler(open, close)
     val all = remember(locale, m.own) { (Lang.entries - m.own).sortedWith(compareBy(Collator.getInstance(locale)) { it.label(locale) }) }
     var corner by remember { mutableStateOf(Offset.Zero) }
+    var room by remember { mutableIntStateOf(0) }
     Box(
         Modifier.fillMaxSize().onGloballyPositioned { canvas ->
+            room = canvas.size.height
             if (field?.isAttached == true) corner = canvas.localPositionOf(field, Offset(field.size.width.toFloat(), field.size.height.toFloat()))
         }.pointerInput(open) { if (open) awaitEachGesture { awaitFirstDown().consume(); close() } },
     ) {
         LazyColumn(
-            Modifier.offset { IntOffset((corner.x - 560.dp.toPx()).roundToInt(), (corner.y + 12.dp.toPx()).roundToInt()) }.size(560.dp, 440.dp).graphicsLayer {
+            Modifier.offset { IntOffset((corner.x - 560.dp.toPx()).roundToInt(), (corner.y + 12.dp.toPx()).coerceAtMost(room - 452.dp.toPx()).roundToInt()) }.size(560.dp, 440.dp).graphicsLayer {
                 alpha = p.value.coerceIn(0f, 1f); transformOrigin = TransformOrigin(.9f, 0f); scaleX = .94f + .06f * p.value; scaleY = .8f + .2f * p.value
             }.clip(RoundedCornerShape(34.dp)).background(Color(0xFF2A2E4A)).border(1.5.dp, Color(0x2BFFFFFF), RoundedCornerShape(34.dp))
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } },
